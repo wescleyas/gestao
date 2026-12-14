@@ -8,6 +8,7 @@ import {
   Cloud,
   CloudUpload,
   Command as CommandIcon,
+  Download,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Sparkles,
   Sun,
   Users,
   Wallet,
@@ -48,6 +50,7 @@ import { CLIENT_TABS, dailyDue } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 import { formatDateTime, currentMonth } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
+import { openDownload, useUpdateNotice } from "@/lib/updates";
 
 const NAV = [
   { to: "/inicio", label: "Início", icon: LayoutDashboard, hint: "Resumo do mês" },
@@ -72,6 +75,7 @@ export function AppShell() {
   const nav = useNavigate();
   const loc = useLocation();
   const { dark, toggle } = useTheme();
+  const update = useUpdateNotice();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -112,6 +116,20 @@ export function AppShell() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  /** Abre o download do APK no navegador do sistema. */
+  function installUpdate() {
+    const url = update.info?.apkUrl ?? update.info?.releaseUrl;
+    if (!url) {
+      toast.error("O release novo ainda não tem APK anexado.");
+      return;
+    }
+    openDownload(url);
+    toast.success("Baixando a nova versão", {
+      description: "Quando terminar, abra o arquivo e instale por cima. Seus dados continuam iguais.",
+    });
+    update.dismiss();
+  }
 
   useEffect(() => setMobileMenu(false), [loc.pathname]);
 
@@ -299,10 +317,13 @@ export function AppShell() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
-                    aria-label="Ações rápidas"
+                    className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
+                    aria-label={update.available ? "Ações rápidas · atualização disponível" : "Ações rápidas"}
                   >
                     <MoreVertical className="h-[18px] w-[18px]" />
+                    {update.available && (
+                      <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-primary ring-2 ring-background" />
+                    )}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
@@ -325,6 +346,20 @@ export function AppShell() {
                         </span>
                         <span className="flex-1">Conta na nuvem</span>
                         <span className="text-[10px] font-normal text-muted-foreground">{cloudInfo.label}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
+                  {update.info?.hasUpdate && (
+                    <>
+                      <DropdownMenuItem onSelect={installUpdate}>
+                        <span className="grid h-6 w-6 place-items-center rounded-md bg-primary/10 text-primary">
+                          <Download className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="flex-1">Atualizar app</span>
+                        <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                          {update.info.latest}
+                        </span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                     </>
@@ -414,6 +449,39 @@ export function AppShell() {
             })}
           </div>
         </nav>
+
+        {/* Aviso discreto de nova versão (somente no app instalado) */}
+        {update.visible && update.info && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed inset-x-3 bottom-[calc(4.6rem+env(safe-area-inset-bottom))] z-40 animate-in fade-in-0 slide-in-from-bottom-2 duration-300 sm:inset-x-auto sm:right-4 sm:w-[22rem] lg:bottom-4"
+          >
+            <div className="flex items-center gap-2.5 rounded-xl border border-primary/25 bg-surface/95 p-2.5 shadow-soft backdrop-blur-xl">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-semibold leading-tight">
+                  Nova versão {update.info.latest}
+                </p>
+                <p className="truncate text-[10.5px] leading-snug text-muted-foreground">
+                  Atualiza sem perder dados
+                </p>
+              </div>
+              <Button size="sm" className="h-8 shrink-0 gap-1 px-2.5 text-[11px]" onClick={installUpdate}>
+                <Download className="h-3.5 w-3.5" /> Atualizar
+              </Button>
+              <button
+                onClick={update.dismiss}
+                aria-label="Dispensar aviso de atualização"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Mobile drawer */}
         <Dialog open={mobileMenu} onOpenChange={setMobileMenu}>

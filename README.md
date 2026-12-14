@@ -41,7 +41,7 @@ mkdir -p .github/workflows && git mv ci/android-apk.yml .github/workflows/androi
 git commit -m "Ativa build de APK no GitHub Actions" && git push
 ```
 
-O app instalado avisa sobre versões novas em **Ajustes → Atualizações**, comparando a própria versão com a última release do GitHub.
+O app instalado avisa sobre versões novas em **Ajustes → Atualizações**, comparando a própria versão com a última release do GitHub. Além disso, ao abrir o app no celular, uma faixa discreta acima da barra inferior informa a versão nova com o botão **Atualizar** (abre o download do APK no navegador) e o botão de dispensar; o aviso reaparece na próxima abertura enquanto a atualização não for instalada. A checagem acontece na abertura e ao voltar do segundo plano, sem aviso quando o aparelho está sem conexão.
 
 
 ## O que tem

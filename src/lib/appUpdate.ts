@@ -61,9 +61,12 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     notes: null,
     error: null,
   };
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
       headers: { Accept: "application/vnd.github+json" },
+      signal: controller.signal,
     });
     if (response.status === 404) {
       return { ...base, error: "Ainda não há uma versão publicada no GitHub." };
@@ -85,5 +88,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     };
   } catch {
     return { ...base, error: "Sem conexão para consultar atualizações." };
+  } finally {
+    window.clearTimeout(timer);
   }
 }
