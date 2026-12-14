@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
+  Cloud,
   Command,
   Download,
   ExternalLink,
   Github,
+  HardDrive,
   Keyboard,
   LogOut,
   Moon,
@@ -21,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { Badge, Button, Card, Input, Label, PageHeader, Switch } from "@/components/ui";
 import { changePassword, renameAccount, signOut, useSession } from "@/lib/auth";
+import { useCloudStatus } from "@/lib/cloudSync";
 import { useDatabase } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { brl, formatDateTime } from "@/lib/format";
@@ -38,6 +41,7 @@ const COMFORT_KEY = "gestao:reading-comfort";
 export function SettingsPage() {
   const db = useDatabase();
   const session = useSession();
+  const status = useCloudStatus();
   const { dark, setDark } = useTheme();
   const nav = useNavigate();
   const [name, setName] = useState(session?.name ?? "");
@@ -111,7 +115,9 @@ export function SettingsPage() {
             <UserRound className="h-4 w-4 text-primary" /> Conta
           </h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            Sessão local — o e-mail identifica a conta neste dispositivo.
+            {session?.cloud
+              ? "Conta na nuvem — a mesma carteira em qualquer dispositivo, sincronizada em tempo real."
+              : "Sessão local — o e-mail identifica a conta neste dispositivo."}
           </p>
           <div className="mt-3 space-y-2.5">
             <div className="space-y-1">
@@ -126,6 +132,18 @@ export function SettingsPage() {
             <div className="rounded-lg bg-muted/40 p-2.5 text-[11px]">
               <p className="font-semibold">{session?.email}</p>
               <p className="text-muted-foreground">Sessão iniciada em {formatDateTime(session?.since)}</p>
+              <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                {session?.cloud ? (
+                  <>
+                    <Cloud className="h-3 w-3 text-primary" /> dados na nuvem ·{" "}
+                    {status.phase === "error" ? "sem conexão" : status.pending ? "sincronizando" : "em dia"}
+                  </>
+                ) : (
+                  <>
+                    <HardDrive className="h-3 w-3" /> dados somente neste aparelho
+                  </>
+                )}
+              </p>
             </div>
             <form onSubmit={savePassword} className="space-y-2 border-t pt-2.5">
               <p className="text-[11px] font-semibold">Alterar senha</p>
@@ -313,8 +331,8 @@ export function SettingsPage() {
 
           <p className="text-[10px] leading-relaxed text-muted-foreground">
             No celular, o APK é atualizado baixando a nova versão e instalando sobre a anterior — os
-            dados locais são preservados. Para manter os mesmos dados no computador e no celular,
-            vincule a mesma planilha do OneDrive nos dois.
+            dados locais são preservados. A carteira acompanha a conta na nuvem: entre com o mesmo
+            e-mail no computador e no celular para ver tudo igual.
           </p>
         </Card>
       </div>

@@ -232,6 +232,41 @@ export function OneDrivePanel() {
           </div>
         )}
 
+        {!state.connected && !linked && (
+          <section className="flex flex-col gap-2 rounded-xl border p-3">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold">
+              <Link2 className="h-3.5 w-3.5 text-primary" /> Adicionar por link
+            </h3>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              Links do OneDrive (1drv.ms, onedrive.live.com, SharePoint) apontam para arquivos
+              privados: o app abre o link com a mesma conta Microsoft que tem acesso à planilha. Por
+              isso a conexão vem antes — depois é só colar o link.
+            </p>
+            <Input
+              disabled
+              placeholder="https://1drv.ms/x/…"
+              className="h-9 text-xs"
+              aria-label="Link do OneDrive (conecte a conta para usar)"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              onClick={() => void connect()}
+              disabled={authBusy || !configured}
+            >
+              {authBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
+              Conectar conta Microsoft
+            </Button>
+            {!configured && (
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                Falta o client ID do aplicativo acima. É um cadastro único no Microsoft Entra ID —
+                depois disso os links funcionam direto.
+              </p>
+            )}
+          </section>
+        )}
+
         {state.connected && !linked && (
           <div className="grid gap-3 lg:grid-cols-2">
             <section className="space-y-2 rounded-xl border p-3">
@@ -316,8 +351,9 @@ export function OneDrivePanel() {
                 <Link2 className="h-3.5 w-3.5 text-primary" /> Usar link compartilhado
               </h3>
               <p className="text-[10px] leading-relaxed text-muted-foreground">
-                No OneDrive, use <strong>Compartilhar → Copiar link</strong> e cole abaixo. Funciona com
-                links 1drv.ms, onedrive.live.com e SharePoint.
+                No OneDrive, use <strong>Compartilhar → Copiar link</strong> e cole aqui. Aceita links
+                privados (1drv.ms/x/…), onedrive.live.com e SharePoint — o arquivo precisa estar
+                acessível para a conta conectada.
               </p>
               <Input
                 value={shareUrl}
@@ -336,7 +372,6 @@ export function OneDrivePanel() {
                     const file = await resolveOneDriveLink(shareUrl);
                     await linkOneDriveFile(file);
                     setShareUrl("");
-                    if (file.webUrl) window.open(file.webUrl, "_blank", "noopener,noreferrer");
                   }, "Planilha vinculada pelo link.")
                 }
               >

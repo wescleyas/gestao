@@ -53,21 +53,31 @@ O app instalado avisa sobre versões novas em **Ajustes → Atualizações**, co
 - **Pesquisa** — busca global em nome, carteira, app, servidores, MAC, chave e observações.
 - **Catálogo** — apps e servidores com contagem de uso.
 - **Backup** — Excel no mesmo layout do sistema original (abas por carteira, Apps e Codigos, Apoio, Pagamento Mensal, Historico de Pagamentos), JSON completo, importação com prévia (mesclar/substituir) e **sincronização com planilha do OneDrive**.
+- **Nuvem** — conta com e-mail e senha: a mesma carteira em qualquer dispositivo, sincronizada em tempo real. Sem planilha, sem fonte de dados para configurar.
 - Tema claro/escuro, leitura confortável, paleta de comandos (`Ctrl/⌘ + K`) e layout responsivo (sidebar no desktop, barra inferior no celular).
 
-Os dados ficam no `localStorage` do navegador. Use o backup JSON/Excel ou o OneDrive para transportar a base.
+## Conta e sincronização
 
-## OneDrive em tempo real
+A carteira vive no dispositivo (abre offline) e é espelhada na conta: uma linha por usuário no backend que o sistema original já usava. Cada registro leva `updated_at` e as exclusões viram tombstones, então dois aparelhos podem editar sem um sobrescrever o outro. A propagação é instantânea por broadcast (canal Realtime) com consulta de segurança a cada 5 s.
 
-A planilha vinculada passa a ser a base compartilhada: o app envia cada alteração para o mesmo `.xlsx` e consulta o arquivo a cada 45 segundos para trazer edições feitas no OneDrive. O vínculo é feito em **Backup → Planilha do OneDrive como base**.
+- **Conta nova começa vazia.** A base de exemplo do painel só existe no modo demonstração.
+- **Aparelho novo** entra com e-mail e senha e recebe a carteira da conta.
+- **Trazer carteira antiga da conta** importa as tabelas do sistema original (`clients`, `client_apps`, `monthly_payments`, `apps`, `servers`) uma única vez.
+- A opção "Este dispositivo" mantém uma conta local, sem nuvem, para quem quer os dados só naquele navegador.
+
+## OneDrive em tempo real (opcional)
+
+A planilha vinculada passa a ser a base compartilhada: o app envia cada alteração para o mesmo `.xlsx` e consulta o arquivo a cada 45 segundos para trazer edições feitas no OneDrive. O vínculo é feito em **Nuvem → Planilha do OneDrive**. A sincronização entre dispositivos por conta não depende disto.
 
 Como o app é uma SPA sem servidor, a autenticação usa OAuth 2.0 com PKCE público e Microsoft Graph. É necessário um registro de aplicativo no Microsoft Entra ID:
 
 1. **Microsoft Entra ID → Registros de aplicativo → Novo registro** (contas pessoais e corporativas).
-2. **Autenticação → Adicionar plataforma → Aplicativo de página única (SPA)** com a URI:
-   `http://localhost:5173/backup` (e a URI de produção equivalente).
+2. **Autenticação → Adicionar plataforma → Aplicativo de página única (SPA)** com a URI exata da página do app (sem `#`):
+   `http://localhost:5173/` em desenvolvimento e `https://wescleyas.github.io/gestao/` no site publicado.
 3. **Permissões da API → Microsoft Graph → Permissões delegadas → `Files.ReadWrite`** e conceda consentimento.
-4. Copie o **ID do aplicativo (cliente)** e cole no campo da tela de Backup. Clique em **Conectar OneDrive**, autorize, e escolha a planilha pela busca ou por um link compartilhado (`1drv.ms`, `onedrive.live.com`, SharePoint).
+4. Copie o **ID do aplicativo (cliente)** e cole no campo da tela de Nuvem. Clique em **Conectar OneDrive**, autorize, e escolha a planilha pela busca ou por um link compartilhado (`1drv.ms`, `onedrive.live.com`, SharePoint).
+
+Sobre links compartilhados: o arquivo do OneDrive é privado, então o link só abre para uma conta Microsoft autorizada. O app resolve o link pelo Graph (`/shares`) e usa o drive de origem do item — por isso links pessoais, de pasta compartilhada e do SharePoint funcionam depois de conectar. Link sem acesso para a conta conectada (ou expirado) é recusado com a mensagem correspondente; nesse caso peça um link de “Qualquer pessoa com o link” ou conecte a conta dona do arquivo.
 
 Observações técnicas:
 

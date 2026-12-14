@@ -2,6 +2,7 @@ export type CatalogItem = {
   id: string;
   name: string;
   created_at: string;
+  updated_at?: string;
 };
 
 export type Client = {
@@ -32,6 +33,7 @@ export type ClientApp = {
   principal: boolean;
   notes: string | null;
   created_at: string;
+  updated_at?: string;
 };
 
 export type Payment = {
@@ -48,6 +50,7 @@ export type Payment = {
   paid_at: string;
   received_on: string | null;
   recorded_by: string;
+  updated_at?: string;
 };
 
 export type SyncSettings = {
@@ -85,6 +88,8 @@ export type Database = {
   settings: SyncSettings;
   audit: AuditEntry[];
   createdAt: string;
+  /** Exclusões recentes, para que outro dispositivo não ressuscite o registro. */
+  tombstones?: Record<string, string>;
 };
 
 export type AppRowDraft = {

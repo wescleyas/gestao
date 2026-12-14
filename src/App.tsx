@@ -1,8 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
-import { useSession } from "@/lib/auth";
+import { authMode, restoreCloudSession, useSession } from "@/lib/auth";
 import { AuthPage } from "@/features/auth/AuthPage";
 import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 
@@ -51,7 +51,36 @@ function RouteFallback() {
   );
 }
 
+/**
+ * O retorno do OAuth do OneDrive chega na URL de verdade (?code=…), fora do
+ * hash usado pelo roteador. Sem tratar aqui, o painel nunca veria o código.
+ */
+function useOneDriveRedirect(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.get("code") && !params.get("error")) return;
+    void import("@/lib/onedrive").then(({ completeOneDriveAuth }) =>
+      completeOneDriveAuth(params).then((ok) => {
+        window.history.replaceState(null, "", window.location.pathname);
+        window.location.hash = ok ? "#/backup" : "#/login";
+      }),
+    );
+  }, [ready]);
+}
+
 export function App() {
+  const [ready, setReady] = useState(() => authMode() !== "cloud");
+
+  useEffect(() => {
+    if (ready) return;
+    void restoreCloudSession().finally(() => setReady(true));
+  }, [ready]);
+
+  useOneDriveRedirect(ready);
+
+  if (!ready) return <RouteFallback />;
+
   return (
     <HashRouter>
       <Suspense fallback={<RouteFallback />}>

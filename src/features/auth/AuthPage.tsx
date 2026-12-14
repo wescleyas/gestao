@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, BarChart3, CheckCircle2, ShieldCheck, Sparkles, Users, Wallet } from "lucide-react";
+import { ArrowRight, BarChart3, CheckCircle2, Cloud, MonitorSmartphone, ShieldCheck, Sparkles, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Input, Label } from "@/components/ui";
-import { demoCredentials, signIn, signInDemo, signUp } from "@/lib/auth";
+import { authMode, demoCredentials, setAuthMode, signIn, signInDemo, signUp, type AuthMode } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme";
 
@@ -12,25 +12,44 @@ export function AuthPage() {
   const location = useLocation();
   const { dark } = useTheme();
   const [mode, setMode] = useState<"in" | "up">("in");
+  const [scope, setScope] = useState<AuthMode>(() => authMode());
   const [name, setName] = useState("");
-  const [email, setEmail] = useState(demoCredentials.email);
-  const [password, setPassword] = useState(demoCredentials.password);
+  const [email, setEmail] = useState(scope === "cloud" ? "" : demoCredentials.email);
+  const [password, setPassword] = useState(scope === "cloud" ? "" : demoCredentials.password);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const target = (location.state as { from?: string } | null)?.from ?? "/inicio";
+  const cloud = scope === "cloud";
+
+  function switchScope(next: AuthMode) {
+    setScope(next);
+    setAuthMode(next);
+    setError("");
+    setNotice("");
+    if (next === "local") {
+      setEmail(demoCredentials.email);
+      setPassword(demoCredentials.password);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
-      const message = mode === "in" ? await signIn(email, password) : await signUp(name, email, password);
-      if (message) {
-        setError(message);
+      const result = mode === "in" ? await signIn(email, password) : await signUp(name, email, password);
+      if (result.error) {
+        setError(result.error);
         return;
       }
-      toast.success(mode === "in" ? "Bem-vindo de volta." : "Conta criada neste dispositivo.");
+      if (result.notice) {
+        setNotice(result.notice);
+        return;
+      }
+      toast.success(mode === "in" ? "Bem-vindo de volta." : "Conta criada.");
       nav(target, { replace: true });
     } finally {
       setBusy(false);
@@ -104,7 +123,7 @@ export function AuthPage() {
         <div className="relative z-10 flex items-center gap-4 text-[11px] text-white/55">
           <span>{new Date().getFullYear()} © Gestão</span>
           <span className="h-1 w-1 rounded-full bg-white/30" />
-          <span>Seus dados ficam neste dispositivo</span>
+          <span>Conta na nuvem · dados iguais em todo dispositivo</span>
         </div>
       </aside>
 
@@ -126,12 +145,39 @@ export function AuthPage() {
             {mode === "in" ? "Entrar na sua conta" : "Criar conta"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "in"
-              ? "Acesse a carteira salva neste dispositivo."
-              : "Sua conta fica gravada localmente, com senha própria."}
+            {cloud
+              ? mode === "in"
+                ? "Sua carteira vem da conta e aparece igual em qualquer dispositivo."
+                : "A conta começa vazia e sincroniza a carteira em tempo real."
+              : mode === "in"
+                ? "Acesse a carteira salva somente neste navegador."
+                : "Conta local, guardada apenas neste navegador. Começa vazia."}
           </p>
 
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border bg-surface p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => switchScope("cloud")}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors",
+                cloud ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Cloud className="h-3.5 w-3.5" /> Conta na nuvem
+            </button>
+            <button
+              type="button"
+              onClick={() => switchScope("local")}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors",
+                !cloud ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <MonitorSmartphone className="h-3.5 w-3.5" /> Este dispositivo
+            </button>
+          </div>
+
+          <form onSubmit={submit} className="mt-5 space-y-4">
             {mode === "up" && (
               <div className="space-y-1.5">
                 <Label htmlFor="name">Nome</Label>
@@ -174,6 +220,11 @@ export function AuthPage() {
                 {error}
               </p>
             )}
+            {notice && (
+              <p role="status" className="rounded-lg bg-primary/10 px-3 py-2 text-xs font-medium text-primary">
+                {notice}
+              </p>
+            )}
 
             <Button type="submit" size="lg" className="w-full" disabled={busy}>
               {busy ? "Aguarde…" : mode === "in" ? "Entrar" : "Criar conta e entrar"}
@@ -181,21 +232,28 @@ export function AuthPage() {
             </Button>
           </form>
 
-          <div className="mt-3 flex items-center justify-between text-xs">
+          <div className="mt-3 flex items-center justify-between gap-2 text-xs">
             <button
               type="button"
               onClick={() => {
                 setMode(mode === "in" ? "up" : "in");
                 setError("");
+                setNotice("");
               }}
               className="font-medium text-primary hover:underline"
             >
               {mode === "in" ? "Não tem conta? Criar uma" : "Já tem conta? Entrar"}
             </button>
-            {mode === "in" && (
+            {mode === "in" && !cloud && (
               <Link to="/recuperar-senha" className="text-muted-foreground hover:text-foreground">
                 Esqueci a senha
               </Link>
+            )}
+            {mode === "in" && cloud && (
+              <span className="text-right text-[10px] leading-tight text-muted-foreground">
+                Esqueceu a senha? Redefina em Ajustes
+                <br /> depois de entrar em outro dispositivo.
+              </span>
             )}
           </div>
 
@@ -208,7 +266,9 @@ export function AuthPage() {
             Explorar com dados de demonstração
           </Button>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Conta demo: {demoCredentials.email} · {demoCredentials.password}
+            {cloud
+              ? "A demonstração abre uma carteira local, só neste navegador."
+              : `Conta demo: ${demoCredentials.email} · ${demoCredentials.password}`}
           </p>
         </div>
       </main>

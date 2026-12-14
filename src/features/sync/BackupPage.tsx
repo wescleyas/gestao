@@ -35,13 +35,16 @@ import {
   useDatabase,
 } from "@/lib/store";
 import { applyImport, exportWorkbook, parseWorkbook, type ParsedBook } from "@/lib/excel";
+import { useSession } from "@/lib/auth";
 import { OneDrivePanel } from "@/features/sync/OneDrivePanel";
+import { CloudPanel } from "@/features/sync/CloudPanel";
 import { brl, formatDateTime, monthLabel } from "@/lib/format";
 import { downloadBlob } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 export function BackupPage() {
   const db = useDatabase();
+  const session = useSession();
   const excelRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{ book: ParsedBook; fileName: string } | null>(null);
@@ -127,7 +130,7 @@ export function BackupPage() {
       <PageHeader
         eyebrow="Sistema"
         title="Nuvem"
-        description="Base local, planilha do OneDrive em tempo real e backups em Excel ou JSON."
+        description="Conta na nuvem, cópia local e backups em Excel ou JSON."
         icon={<CloudUpload className="h-5 w-5" />}
         actions={
           <>
@@ -140,6 +143,8 @@ export function BackupPage() {
           </>
         }
       />
+
+      <CloudPanel />
 
       <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
         <Card className="overflow-hidden">
@@ -185,12 +190,21 @@ export function BackupPage() {
           </div>
           <div className="rounded-lg bg-muted/40 p-2.5 text-[10px] leading-relaxed text-muted-foreground">
             <ShieldCheck className="mr-1 inline h-3 w-3 text-primary" />
-            A base vive neste navegador e também pode ser espelhada em uma planilha do OneDrive. O
-            backup em Excel mantém o mesmo layout de abas, então continua portátil entre máquinas.
+            A base vive neste navegador e sobe para a conta na nuvem a cada alteração. O backup em
+            Excel mantém o mesmo layout de abas, então continua portátil entre máquinas.
           </div>
         </Card>
       </div>
 
+      <div className="space-y-1 pt-1">
+        <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          Opcional
+        </h2>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          Para quem também quer o .xlsx atualizado na conta Microsoft. A sincronização entre
+          dispositivos acima não depende disto.
+        </p>
+      </div>
       <OneDrivePanel />
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -261,9 +275,16 @@ export function BackupPage() {
             <h2 className="font-display text-sm font-bold">Zona de manutenção</h2>
             <p className="text-[10px] text-muted-foreground">Ações irreversíveis para testes e recomeços.</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setConfirmReset(true)}>
-                <RotateCcw className="h-3.5 w-3.5" /> Restaurar demonstração
-              </Button>
+              {session?.cloud ? (
+                <p className="text-[10px] leading-relaxed text-muted-foreground">
+                  A base de exemplo fica no modo demonstração, fora da conta. Saia da conta para
+                  explorá-la sem mexer nos dados reais.
+                </p>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setConfirmReset(true)}>
+                  <RotateCcw className="h-3.5 w-3.5" /> Restaurar demonstração
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"

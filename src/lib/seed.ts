@@ -77,6 +77,32 @@ const NOTES = [
   null,
 ];
 
+/**
+ * Carteira zerada: conta nova começa sem clientes nem pagamentos.
+ * O catálogo de apps, servidores e contas fica pronto para uso.
+ */
+export function createEmptyDatabase(): Database {
+  const now = new Date().toISOString();
+  return {
+    version: 1,
+    clients: [],
+    clientApps: [],
+    payments: [],
+    apps: APPS.map((name) => ({ id: id("cat"), name, created_at: now })),
+    servers: SERVERS.map((name) => ({ id: id("srv"), name, created_at: now })),
+    accounts: ACCOUNTS.map((name) => ({ name })),
+    settings: {
+      autoSync: true,
+      lastPullAt: null,
+      lastPushAt: null,
+      fileName: "Gestão — base local",
+      lastSavedAt: now,
+    },
+    audit: [],
+    createdAt: now,
+  };
+}
+
 export function createSeedDatabase(): Database {
   const random = rng(73191);
   const now = new Date();

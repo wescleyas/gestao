@@ -24,6 +24,7 @@ import { CommandPalette } from "@/components/layout/CommandPalette";
 import { RemindersSheet } from "@/components/layout/RemindersSheet";
 import { useDatabase } from "@/lib/store";
 import { useSession, signOut } from "@/lib/auth";
+import { useCloudStatus, useCloudSync } from "@/lib/cloudSync";
 import { CLIENT_TABS, dailyDue } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 import { formatDateTime, currentMonth } from "@/lib/format";
@@ -46,6 +47,8 @@ const SYSTEM = [
 export function AppShell() {
   const db = useDatabase();
   const session = useSession();
+  const cloud = useCloudStatus();
+  useCloudSync(session);
   const nav = useNavigate();
   const loc = useLocation();
   const { dark, toggle } = useTheme();
@@ -192,8 +195,19 @@ export function AppShell() {
             <div className="mt-2 flex items-center justify-between px-1 text-[10px] text-sidebar-muted">
               <span>{savedLabel}</span>
               <span className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                local
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    !session?.cloud
+                      ? "bg-emerald-400"
+                      : cloud.phase === "error"
+                        ? "bg-rose-400"
+                        : cloud.pending || cloud.phase === "syncing"
+                          ? "bg-amber-400"
+                          : "bg-emerald-400",
+                  )}
+                />{" "}
+                {session?.cloud ? "nuvem" : "local"}
               </span>
             </div>
           </div>
@@ -228,6 +242,7 @@ export function AppShell() {
             </button>
 
             <div className="ml-auto flex items-center gap-1.5">
+              {session?.cloud && <CloudPill status={cloud} />}
               <Link to="/clientes?novo=1" className="hidden sm:block">
                 <Button size="sm" className="h-9 gap-1.5">
                   <Plus className="h-4 w-4" />
@@ -410,5 +425,36 @@ function SidebarLink({
         </>
       )}
     </NavLink>
+  );
+}
+
+function CloudPill({ status }: { status: ReturnType<typeof useCloudStatus> }) {
+  const label =
+    status.phase === "error"
+      ? "sem conexão"
+      : status.pending || status.phase === "syncing"
+        ? "sincronizando"
+        : "em dia";
+  const tone =
+    status.phase === "error"
+      ? "bg-danger/10 text-danger ring-danger/20"
+      : status.pending || status.phase === "syncing"
+        ? "bg-warning/10 text-warning ring-warning/25"
+        : "bg-success/10 text-success ring-success/20";
+  return (
+    <Tooltip label={`Conta na nuvem · ${label}`}>
+      <Link
+        to="/backup"
+        className="flex h-9 items-center gap-1.5 rounded-lg px-2 transition-colors hover:bg-muted"
+        aria-label={`Sincronização da conta: ${label}`}
+      >
+        <span className={`grid h-6 w-6 place-items-center rounded-md ring-1 ring-inset ${tone}`}>
+          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+        </span>
+        <span className={`hidden text-[11px] font-semibold sm:inline ${status.phase === "error" ? "text-danger" : "text-muted-foreground"}`}>
+          {label}
+        </span>
+      </Link>
+    </Tooltip>
   );
 }

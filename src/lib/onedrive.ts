@@ -33,6 +33,8 @@ export type OneDriveFile = {
   webUrl: string | null;
   size: number | null;
   remoteModifiedAt: string | null;
+  /** Drive do item, quando diferente de /me/drive (arquivo compartilhado). */
+  driveId?: string | null;
 };
 
 type Config = {
@@ -321,16 +323,27 @@ type GraphDriveItem = {
   lastModifiedDateTime?: string;
   file?: { mimeType?: string };
   folder?: unknown;
+  parentReference?: { driveId?: string; driveType?: string };
+  remoteItem?: GraphDriveItem;
 };
 
 function toFile(item: GraphDriveItem): OneDriveFile {
+  const source = item.remoteItem ?? item;
   return {
-    id: item.id,
-    name: item.name,
-    webUrl: item.webUrl ?? null,
-    size: item.size ?? null,
-    remoteModifiedAt: item.lastModifiedDateTime ?? null,
+    id: source.id,
+    name: source.name,
+    webUrl: source.webUrl ?? item.webUrl ?? null,
+    size: source.size ?? null,
+    remoteModifiedAt: source.lastModifiedDateTime ?? null,
+    driveId: source.parentReference?.driveId ?? item.parentReference?.driveId ?? null,
   };
+}
+
+/** Caminho do item levando em conta o drive de origem (link compartilhado). */
+function itemPath(file: Pick<OneDriveFile, "id" | "driveId">, suffix = "") {
+  return file.driveId
+    ? `/drives/${encodeURIComponent(file.driveId)}/items/${encodeURIComponent(file.id)}${suffix}`
+    : `/me/drive/items/${encodeURIComponent(file.id)}${suffix}`;
 }
 
 export async function searchOneDriveWorkbooks(query: string): Promise<OneDriveFile[]> {
@@ -354,25 +367,127 @@ export async function searchOneDriveWorkbooks(query: string): Promise<OneDriveFi
 /**
  * Resolve um link compartilhado (1drv.ms, onedrive.live.com ou SharePoint)
  * para o item real do drive. Links compartilhados usam a shares API.
+ *
+ * Arquivos do OneDrive são privados: o Graph só entrega o item para a conta
+ * conectada (ou para quem recebeu o compartilhamento). Por isso a conexão com a
+ * conta Microsoft é obrigatória antes de vincular por link.
  */
 export async function resolveOneDriveLink(url: string): Promise<OneDriveFile> {
-  const trimmed = url.trim();
-  if (!/^https:\/\/(1drv\.ms\/|onedrive\.live\.com\/|[^\s/]+\.sharepoint\.com\/)/i.test(trimmed)) {
-    throw new Error("Cole um link compartilhado válido do OneDrive.");
+  const link = normalizeShareLink(url);
+  requireConnection();
+
+  const encoded = base64Url(new TextEncoder().encode(link));
+  let item: GraphDriveItem | null = null;
+  let failure: unknown = null;
+
+  try {
+    const response = await graph(
+      `/shares/u!${encoded}/driveItem?$select=id,name,webUrl,size,lastModifiedDateTime,file,parentReference,remoteItem`,
+    );
+    item = (await response.json()) as GraphDriveItem;
+  } catch (caught) {
+    failure = caught;
   }
-  const encoded = base64Url(new TextEncoder().encode(trimmed));
-  const response = await graph(
-    `/shares/u!${encoded}/driveItem?$select=id,name,webUrl,size,lastModifiedDateTime,file`,
-  );
-  const item = (await response.json()) as GraphDriveItem;
-  if (!item?.id) throw new Error("O link não aponta para uma planilha acessível.");
-  return toFile(item);
+
+  // Alguns links do OneDrive pessoal expõem resid/cid direto na URL.
+  if (!item?.id) {
+    const direct = personalIds(link);
+    if (direct) {
+      try {
+        const response = await graph(
+          `/drives/${encodeURIComponent(direct.driveId)}/items/${encodeURIComponent(direct.itemId)}` +
+            `?$select=id,name,webUrl,size,lastModifiedDateTime,file,parentReference`,
+        );
+        item = (await response.json()) as GraphDriveItem;
+      } catch {
+        /* mantém a mensagem do primeiro erro */
+      }
+    }
+  }
+
+  if (!item?.id) throw linkError(failure);
+
+  const file = toFile(item);
+  const isWorkbook =
+    /\.(xlsx|xlsm)$/i.test(file.name) || (item.file?.mimeType ?? "").includes("spreadsheet");
+  if (!isWorkbook) {
+    throw new Error("O link aponta para um arquivo que não é planilha (.xlsx) do Gestão.");
+  }
+  return file;
+}
+
+function requireConnection() {
+  if (!config.clientId) {
+    throw new Error(
+      "Conecte a conta Microsoft primeiro: os arquivos do OneDrive são privados e o app só abre o link com a sua conta.",
+    );
+  }
+  if (!connected) {
+    throw new Error("Conecte a conta Microsoft para abrir links do OneDrive.");
+  }
+}
+
+/** Aceita qualquer formato de link do OneDrive e devolve a URL canônica. */
+function normalizeShareLink(raw: string) {
+  const text = raw.trim();
+  if (!text) throw new Error("Cole o link da planilha do OneDrive.");
+  let parsed: URL;
+  try {
+    parsed = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    throw new Error("Esse link não parece válido. Copie de novo em Compartilhar → Copiar link.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  const allowed =
+    host === "1drv.ms" ||
+    host === "onedrive.live.com" ||
+    host === "onedrive.com" ||
+    host.endsWith(".onedrive.com") ||
+    host.endsWith(".sharepoint.com");
+  if (!allowed) {
+    throw new Error("Use o link do OneDrive (1drv.ms, onedrive.live.com ou SharePoint).");
+  }
+  // Parâmetros que mudam o tipo do link e atrapalham a resolução no Graph.
+  parsed.searchParams.delete("download");
+  parsed.searchParams.delete("web");
+  return parsed.href;
+}
+
+/** resid/cid de links pessoais: servem de caminho alternativo quando /shares falha. */
+function personalIds(link: string) {
+  try {
+    const parsed = new URL(link);
+    const resid = parsed.searchParams.get("resid");
+    const cid =
+      parsed.searchParams.get("cid") ?? /\/personal\/([0-9a-f]{16})/i.exec(parsed.pathname)?.[1] ?? null;
+    if (!resid || !cid) return null;
+    return { driveId: cid.toLowerCase(), itemId: resid };
+  } catch {
+    return null;
+  }
+}
+
+function linkError(failure: unknown) {
+  const detail = failure instanceof Error ? failure.message : "";
+  const base =
+    "Não foi possível abrir este link com a conta conectada. Confira se a conta tem acesso ao arquivo e se o link não expirou.";
+  if (/404|não encontrad/i.test(detail)) {
+    return new Error(
+      `${base} Se o arquivo é de outra pessoa, peça um link de “Qualquer pessoa com o link” ou entre com a conta dona dele.`,
+    );
+  }
+  if (/403|permiss/i.test(detail)) {
+    return new Error(
+      "A conta conectada não tem permissão neste arquivo. Entre com a conta que é dona da planilha ou peça acesso de edição.",
+    );
+  }
+  return new Error(detail || base);
 }
 
 /* ------------------------------------------------------------ pull/push */
 
 async function fetchRemoteFile(file: OneDriveFile) {
-  const response = await graph(`/me/drive/items/${encodeURIComponent(file.id)}/content`, {
+  const response = await graph(itemPath(file, "/content"), {
     redirect: "follow",
   });
   const buffer = await response.arrayBuffer();
@@ -425,7 +540,7 @@ async function push() {
   busy = true;
   setPhase("syncing", "Enviando alterações para o OneDrive…");
   try {
-    const response = await graph(`/me/drive/items/${encodeURIComponent(file.id)}/content`, {
+    const response = await graph(itemPath(file, "/content"), {
       method: "PUT",
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -566,7 +681,7 @@ async function pollRemote() {
       return;
     }
     const response = await graph(
-      `/me/drive/items/${encodeURIComponent(config.file.id)}?$select=id,name,webUrl,size,lastModifiedDateTime`,
+      itemPath(config.file, "?$select=id,name,webUrl,size,lastModifiedDateTime,parentReference"),
     );
     const item = (await response.json()) as GraphDriveItem;
     const remote = item.lastModifiedDateTime ?? null;
@@ -577,6 +692,7 @@ async function pollRemote() {
       return;
     }
     const file = toFile(item);
+    file.driveId ??= config.file.driveId ?? null;
     busy = true;
     setPhase("syncing", "A planilha mudou no OneDrive. Aplicando…");
     config = { ...config, file };

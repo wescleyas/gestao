@@ -1,20 +1,54 @@
-import { useSyncExternalStore } from "react";
+﻿import { useSyncExternalStore } from "react";
 import type { AppRowDraft, CatalogItem, Client, ClientApp, Database, Payment, SyncSettings } from "./types";
 import { reconcileClientApps } from "./derive";
-import { createSeedDatabase } from "./seed";
+import { createEmptyDatabase, createSeedDatabase } from "./seed";
 import { uid } from "./utils";
 import { todayISO } from "./format";
+import { stampDatabase } from "./merge";
 
 const DB_KEY = "gestao:database:v2";
+const PRISTINE_KEY = "gestao:pristine:v1";
+const DEMO_KEY = "gestao:demo-wallet:v1";
+
+/**
+ * Base recém-instalada, nada foi digitado aqui.
+ * Serve para saber que a conta na nuvem (ou a carteira antiga) pode tomar o lugar.
+ */
+export function isPristine() {
+  try {
+    return localStorage.getItem(PRISTINE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** A carteira em memória é só a demonstração, ainda não é dado de ninguém. */
+export function isDemoWallet() {
+  try {
+    return localStorage.getItem(DEMO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function settleData() {
+  try {
+    localStorage.removeItem(PRISTINE_KEY);
+    localStorage.removeItem(DEMO_KEY);
+  } catch {
+    /* modo privado */
+  }
+}
 
 function loadDatabase(): Database {
-  if (typeof localStorage === "undefined") return createSeedDatabase();
+  if (typeof localStorage === "undefined") return createEmptyDatabase();
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (!raw) {
-      const seed = createSeedDatabase();
-      localStorage.setItem(DB_KEY, JSON.stringify(seed));
-      return seed;
+      const empty = createEmptyDatabase();
+      localStorage.setItem(DB_KEY, JSON.stringify(empty));
+      localStorage.setItem(PRISTINE_KEY, "1");
+      return empty;
     }
     const parsed = JSON.parse(raw) as Database;
     if (!parsed || !Array.isArray(parsed.clients)) throw new Error("base inválida");
@@ -30,6 +64,7 @@ function loadDatabase(): Database {
       servers: parsed.servers ?? [],
       accounts: parsed.accounts ?? [],
       audit: parsed.audit ?? [],
+      tombstones: parsed.tombstones ?? {},
       settings: {
         autoSync: true,
         lastPullAt: null,
@@ -40,13 +75,13 @@ function loadDatabase(): Database {
       },
     };
   } catch {
-    const seed = createSeedDatabase();
+    const empty = createEmptyDatabase();
     try {
-      localStorage.setItem(DB_KEY, JSON.stringify(seed));
+      localStorage.setItem(DB_KEY, JSON.stringify(empty));
     } catch {
       /* modo privado sem persistência */
     }
-    return seed;
+    return empty;
   }
 }
 
@@ -70,17 +105,31 @@ export function getDatabase() {
 }
 
 export function setDatabase(updater: (db: Database) => Database, message?: string) {
+  const previous = state;
   const next = updater(state);
+  const now = new Date().toISOString();
   const stamped: Database = {
-    ...next,
+    ...stampDatabase(previous, next, now),
     settings: {
       ...next.settings,
-      lastSavedAt: new Date().toISOString(),
-      ...(message ? { lastPushAt: new Date().toISOString() } : {}),
+      lastSavedAt: now,
+      ...(message ? { lastPushAt: now } : {}),
     },
   };
   state = stamped;
   persist(state);
+  settleData();
+  emit();
+}
+
+/** Aplica dados vindos da nuvem sem recarimbar (os carimbos servem para o merge). */
+export function applyRemoteDatabase(next: Database) {
+  state = {
+    ...next,
+    settings: { ...next.settings, lastPullAt: new Date().toISOString() },
+  };
+  persist(state);
+  settleData();
   emit();
 }
 
@@ -369,8 +418,9 @@ export function markPulled(fileName?: string) {
 }
 
 export function replaceDatabase(next: Database) {
-  const normalized: Database = {
-    ...createSeedDatabase(),
+  const now = new Date().toISOString();
+  const normalized: Database = stampDatabase(state, {
+    ...createEmptyDatabase(),
     ...next,
     clients: (next.clients ?? []).map((client) => ({
       ...client,
@@ -382,11 +432,12 @@ export function replaceDatabase(next: Database) {
     servers: next.servers ?? [],
     audit: next.audit ?? [],
     version: 1,
-    settings: { ...state.settings, ...next.settings, lastSavedAt: new Date().toISOString() },
-    createdAt: next.createdAt ?? new Date().toISOString(),
-  };
+    settings: { ...state.settings, ...next.settings, lastSavedAt: now },
+    createdAt: next.createdAt ?? now,
+  }, now);
   state = normalized;
   persist(state);
+  settleData();
   emit();
 }
 
@@ -394,6 +445,28 @@ export function resetDemoData() {
   const seed = createSeedDatabase();
   state = { ...seed, settings: { ...seed.settings, lastSavedAt: new Date().toISOString() } };
   persist(state);
+  try {
+    localStorage.setItem(DEMO_KEY, "1");
+  } catch {
+    /* modo privado */
+  }
+  emit();
+}
+
+/**
+ * Troca a demonstração por uma carteira vazia ao entrar numa conta de verdade:
+ * conta nova nunca herda os clientes de exemplo.
+ */
+export function discardDemoWallet() {
+  if (!isDemoWallet()) return;
+  state = createEmptyDatabase();
+  persist(state);
+  try {
+    localStorage.removeItem(DEMO_KEY);
+    localStorage.setItem(PRISTINE_KEY, "1");
+  } catch {
+    /* modo privado */
+  }
   emit();
 }
 
