@@ -30,8 +30,16 @@ O APK é gerado a partir do mesmo bundle (Capacitor), roda offline com os dados 
 Para lançar uma versão nova:
 
 1. Suba `version` no `package.json` (o Gradle lê daí o `versionName` e o `versionCode`).
-2. `git tag v2.2.0 && git push origin v2.2.0` — o workflow `.github/workflows/android.yml` compila e anexa o APK à release.
-3. `npm run site && git add docs && git commit -m "site 2.2.0" && git push` para atualizar o site, ou baixe o APK direto da release.
+2. `npm run site && git add docs && git commit -m "site 2.2.0" && git push` — o GitHub Pages publica em cerca de um minuto.
+3. `npm run apk` gera `android/app/build/outputs/apk/release/app-release.apk`; `gh release create v2.2.0 <apk> --title "Gestão 2.2.0"` publica o arquivo.
+
+Build automático (opcional): `ci/android-apk.yml` já compila e anexa o APK quando uma tag `v*` é enviada. Ele não está em `.github/workflows/` porque o token do `gh` desta máquina não tem o escopo `workflow`. Para ativar:
+
+```bash
+gh auth refresh -s workflow
+mkdir -p .github/workflows && git mv ci/android-apk.yml .github/workflows/android.yml
+git commit -m "Ativa build de APK no GitHub Actions" && git push
+```
 
 O app instalado avisa sobre versões novas em **Ajustes → Atualizações**, comparando a própria versão com a última release do GitHub.
 

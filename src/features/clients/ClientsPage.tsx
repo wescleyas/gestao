@@ -189,21 +189,36 @@ export function ClientsPage() {
         actions={
           <>
             <div className="flex rounded-lg border bg-surface p-0.5 shadow-sm">
-              {CLIENT_TABS.map((wallet) => (
-                <button
-                  key={wallet}
-                  onClick={() => setParams({ tab: wallet })}
-                  className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                    tab === wallet ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {wallet}
-                  <span className="ml-1.5 text-[10px] opacity-70">
-                    {db.clients.filter((client) => client.tab === wallet).length}
-                  </span>
-                </button>
-              ))}
+              {CLIENT_TABS.map((wallet) => {
+                const count = db.clients.filter((client) => client.tab === wallet).length;
+                const isActive = tab === wallet;
+                return (
+                  <button
+                    key={wallet}
+                    onClick={() => setParams({ tab: wallet })}
+                    aria-pressed={isActive}
+                    aria-label={`${wallet}: ${count} ${count === 1 ? "cliente" : "clientes"}`}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                      isActive
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                    )}
+                  >
+                    {wallet}
+                    <span
+                      className={cn(
+                        "inline-grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full px-1 text-[10px] font-bold leading-none tabular-nums",
+                        isActive
+                          ? "bg-primary-foreground/25 text-primary-foreground"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <Button size="sm" className="h-9" onClick={() => setEditing("new")}>
               <Plus className="h-4 w-4" /> Novo cliente
@@ -662,10 +677,10 @@ function MiniStat({
   tone?: "primary" | "success" | "muted";
 }) {
   return (
-    <Card className="flex min-w-0 items-center gap-3 p-3">
+    <Card className="flex min-w-0 items-start gap-2.5 p-3">
       <span
         className={cn(
-          "grid h-9 w-9 shrink-0 place-items-center rounded-lg",
+          "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
           tone === "success" && "bg-success/10 text-success",
           tone === "primary" && "bg-primary/10 text-primary",
           tone === "muted" && "bg-muted text-muted-foreground",
@@ -673,10 +688,12 @@ function MiniStat({
       >
         {icon}
       </span>
-      <div className="min-w-0">
-        <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="truncate font-display text-base font-bold tabular-nums">{value}</p>
-        <p className="truncate text-[10px] text-muted-foreground">{detail}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">
+          {label}
+        </p>
+        <p className="font-display text-[15px] font-bold leading-tight tabular-nums sm:text-base">{value}</p>
+        <p className="text-[10px] leading-snug text-muted-foreground">{detail}</p>
       </div>
     </Card>
   );

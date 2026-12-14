@@ -38,8 +38,8 @@ const NAV = [
 ];
 
 const SYSTEM = [
-  { to: "/catalogo", label: "Apps & servidores", icon: Boxes },
-  { to: "/backup", label: "Backup & sincronização", icon: CloudUpload },
+  { to: "/catalogo", label: "Catálogo", icon: Boxes },
+  { to: "/backup", label: "Nuvem", icon: CloudUpload },
   { to: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 

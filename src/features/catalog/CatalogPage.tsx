@@ -41,8 +41,8 @@ export function CatalogPage() {
     <div className="space-y-4">
       <PageHeader
         eyebrow="Sistema"
-        title="Aplicativos & servidores"
-        description="Listas usadas no cadastro de clientes — adicione, renomeie removendo e recriando, e veja o uso."
+        title="Catálogo"
+        description="Aplicativos e servidores usados no cadastro — adicione, remova e veja o uso."
         icon={<Boxes className="h-5 w-5" />}
         actions={
           <div className="flex rounded-lg border bg-surface p-0.5 shadow-sm">

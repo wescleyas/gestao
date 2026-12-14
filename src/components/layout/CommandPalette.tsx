@@ -2,8 +2,10 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import {
+  Boxes,
   ChartNoAxesCombined,
   CloudDownload,
+  CloudUpload,
   LayoutDashboard,
   Moon,
   Plus,
@@ -98,6 +100,9 @@ export function CommandPalette({
                 ["/clientes", "Cadastro de clientes", Users],
                 ["/pagamentos", "Pagamentos", Wallet],
                 ["/relatorios", "Relatórios", ChartNoAxesCombined],
+                ["/pesquisa", "Pesquisa", Search],
+                ["/catalogo", "Catálogo", Boxes],
+                ["/backup", "Nuvem", CloudUpload],
                 ["/ajustes", "Ajustes", Settings],
               ].map(([to, label, Icon]) => {
                 const IconComponent = Icon as React.ComponentType<{ className?: string }>;

@@ -126,8 +126,8 @@ export function BackupPage() {
     <div className="space-y-4">
       <PageHeader
         eyebrow="Sistema"
-        title="Backup & sincronização"
-        description="Sua base vive neste navegador. Exporte, importe e mantenha cópias seguras."
+        title="Nuvem"
+        description="Base local, planilha do OneDrive em tempo real e backups em Excel ou JSON."
         icon={<CloudUpload className="h-5 w-5" />}
         actions={
           <>
@@ -150,12 +150,13 @@ export function BackupPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">
-                  Base local · {db.settings.fileName ?? "sem nome"}
+                  Base local
                 </p>
-                <p className="mt-0.5 font-display text-xl font-bold">
+                <p className="mt-0.5 font-display text-lg font-bold leading-tight sm:text-xl">
                   {db.clients.length} clientes · {db.payments.length} pagamentos
                 </p>
-                <p className="mt-1 text-[11px] text-white/60">
+                <p className="mt-1 text-[11px] leading-snug text-white/60">
+                  {db.settings.fileName ? `${db.settings.fileName} · ` : ""}
                   Última gravação {formatDateTime(db.settings.lastSavedAt)} · {storageKb} KB
                 </p>
               </div>
