@@ -570,18 +570,6 @@ export function PaymentsPage() {
           }}
         />
       )}
-
-      {batchOpen && chosen.length > 0 && (
-        <BatchPaymentDialog
-          clients={chosen}
-          month={month}
-          onClose={() => setBatchOpen(false)}
-          onDone={() => {
-            setPicked(new Set());
-            setBatchOpen(false);
-          }}
-        />
-      )}
     </div>
   );
 }

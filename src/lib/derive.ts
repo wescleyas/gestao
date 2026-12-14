@@ -13,6 +13,13 @@ import { compareNames, compareNamesBase, currentMonth, shiftMonth, todayISO } fr
 export const CLIENT_TABS = ["Clientes", "Victor 2"] as const;
 export const ACCOUNTS = ["Mercado Pago", "PicPay"] as const;
 
+/** Conta sugerida ao confirmar pagamento. */
+export const DEFAULT_ACCOUNT = "PicPay";
+
+export function defaultPaymentAccount(accounts: string[]) {
+  return accounts.includes(DEFAULT_ACCOUNT) ? DEFAULT_ACCOUNT : accounts[0] ?? DEFAULT_ACCOUNT;
+}
+
 export function isClientTab(tab: string): boolean {
   return CLIENT_TABS.some((option) => option === tab);
 }

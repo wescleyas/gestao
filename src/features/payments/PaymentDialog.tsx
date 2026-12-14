@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { AlertDialog, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, InputSelect, Badge } from "@/components/ui";
 import type { Client, Payment } from "@/lib/types";
 import { brl, formatDateBR, monthLabel, parseMoney, shiftMonth, todayISO, toneClasses } from "@/lib/format";
-import { clientServers, dueDate, isPaymentOverdue, receiptDate } from "@/lib/derive";
+import { clientServers, defaultPaymentAccount, dueDate, isPaymentOverdue, receiptDate } from "@/lib/derive";
 import { confirmPayment, undoPayment } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,7 @@ export function PaymentDialog({
   onClose: () => void;
   onPaid?: (clientId: string) => void;
 }) {
-  const [account, setAccount] = useState(payment?.account ?? accounts[0] ?? "Mercado Pago");
+  const [account, setAccount] = useState(payment?.account ?? defaultPaymentAccount(accounts));
   const [amount, setAmount] = useState(String(payment?.amount ?? client.value).replace(".", ","));
   const [receivedOn, setReceivedOn] = useState(
     payment ? receiptDate(payment) : todayISO(),

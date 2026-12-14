@@ -35,7 +35,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Tooltip,
   TooltipProvider,
 } from "@/components/ui";
 import { CommandPalette } from "@/components/layout/CommandPalette";
@@ -129,6 +128,7 @@ export function AppShell() {
   }, [db.clients, db.payments]);
 
   const dueCount = due.today.length + due.tomorrow.length;
+  const cloudInfo = cloudState(cloud);
   const tab = new URLSearchParams(loc.search).get("tab") ?? "Clientes";
   const savedLabel = db.settings.lastSavedAt
     ? `Salvo ${new Date(db.settings.lastSavedAt).toLocaleTimeString("pt-BR", {
@@ -289,7 +289,6 @@ export function AppShell() {
             </button>
 
             <div className="ml-auto flex items-center gap-1.5">
-              {session?.cloud && <CloudPill status={cloud} />}
               <Link to="/clientes?novo=1" className="hidden sm:block">
                 <Button size="sm" className="h-9 gap-1.5">
                   <Plus className="h-4 w-4" />
@@ -306,7 +305,30 @@ export function AppShell() {
                     <MoreVertical className="h-[18px] w-[18px]" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuContent align="end" className="w-60">
+                  {session?.cloud && (
+                    <>
+                      <DropdownMenuItem onSelect={() => nav("/backup")}>
+                        <span
+                          className={cn(
+                            "relative grid h-6 w-6 place-items-center rounded-md ring-1 ring-inset",
+                            cloudInfo.tone,
+                          )}
+                        >
+                          <Cloud className="h-3.5 w-3.5" />
+                          <span
+                            className={cn(
+                              "absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full ring-2 ring-surface",
+                              cloudInfo.dot,
+                            )}
+                          />
+                        </span>
+                        <span className="flex-1">Conta na nuvem</span>
+                        <span className="text-[10px] font-normal text-muted-foreground">{cloudInfo.label}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   <DropdownMenuItem onSelect={() => void quickSync()} disabled={syncing}>
                     {syncing ? (
                       <Loader2 className="h-4 w-4 animate-spin text-primary" />
@@ -501,31 +523,24 @@ function SidebarLink({
   );
 }
 
-function CloudPill({ status }: { status: ReturnType<typeof useCloudStatus> }) {
-  const label =
-    status.phase === "error"
-      ? "sem conexão"
-      : status.pending || status.phase === "syncing"
-        ? "sincronizando"
-        : "em dia";
-  const tone =
-    status.phase === "error"
-      ? "bg-danger/10 text-danger ring-danger/20"
-      : status.pending || status.phase === "syncing"
-        ? "bg-warning/10 text-warning ring-warning/25"
-        : "bg-success/10 text-success ring-success/20";
-  return (
-    <Tooltip label={`Conta na nuvem · ${label}`}>
-      <Link
-        to="/backup"
-        className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-muted"
-        aria-label={`Sincronização da conta: ${label}`}
-      >
-        <span className={`relative grid h-7 w-7 place-items-center rounded-md ring-1 ring-inset ${tone}`}>
-          <Cloud className="h-4 w-4" />
-          <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-current ring-2 ring-background" />
-        </span>
-      </Link>
-    </Tooltip>
-  );
+function cloudState(status: ReturnType<typeof useCloudStatus>) {
+  if (status.phase === "error") {
+    return {
+      label: "sem conexão",
+      tone: "bg-danger/10 text-danger ring-danger/20",
+      dot: "bg-danger",
+    };
+  }
+  if (status.pending || status.phase === "syncing") {
+    return {
+      label: "sincronizando",
+      tone: "bg-warning/10 text-warning ring-warning/25",
+      dot: "bg-warning",
+    };
+  }
+  return {
+    label: "em dia",
+    tone: "bg-success/10 text-success ring-success/20",
+    dot: "bg-success",
+  };
 }

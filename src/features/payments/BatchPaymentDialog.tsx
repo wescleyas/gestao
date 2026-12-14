@@ -5,6 +5,7 @@ import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label,
 import type { Client } from "@/lib/types";
 import { brl, monthLabel, parseMoney, todayISO, toneClasses } from "@/lib/format";
 import { confirmBatchPayments, useDatabase } from "@/lib/store";
+import { defaultPaymentAccount } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 
 export function BatchPaymentDialog({
@@ -20,7 +21,7 @@ export function BatchPaymentDialog({
 }) {
   const db = useDatabase();
   const accounts = db.accounts.map((account) => account.name);
-  const [account, setAccount] = useState(accounts[0] ?? "Mercado Pago");
+  const [account, setAccount] = useState(defaultPaymentAccount(accounts));
   const [receivedOn, setReceivedOn] = useState(todayISO());
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
     Object.fromEntries(clients.map((client) => [client.id, String(client.value).replace(".", ",")])),
