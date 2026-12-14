@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { formatDateTime, currentMonth } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { openDownload, useUpdateNotice } from "@/lib/updates";
+import { takePendingScroll } from "@/lib/origin";
 
 const NAV = [
   { to: "/inicio", label: "Início", icon: LayoutDashboard, hint: "Resumo do mês" },
@@ -116,6 +117,20 @@ export function AppShell() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  /** Restaura a rolagem ao voltar de Pagamentos para o painel de origem. */
+  useEffect(() => {
+    const target = takePendingScroll();
+    if (target == null) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => window.scrollTo({ top: target, left: 0, behavior: "auto" }));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [loc.pathname, loc.search]);
 
   /** Abre o download do APK no navegador do sistema. */
   function installUpdate() {

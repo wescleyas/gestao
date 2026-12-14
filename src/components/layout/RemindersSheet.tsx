@@ -5,6 +5,7 @@ import { CLIENT_TABS, dailyDue } from "@/lib/derive";
 import { brl, formatDateBR, toneClasses } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Client } from "@/lib/types";
+import { rememberOrigin } from "@/lib/origin";
 
 export function RemindersSheet({
   open,
@@ -92,7 +93,10 @@ export function RemindersSheet({
                         <li key={client.id}>
                           <Link
                             to={`/pagamentos?tab=${encodeURIComponent(client.tab)}&month=${(date as string).slice(0, 7)}&focus=${client.id}&from=vencimentos`}
-                            onClick={() => onOpenChange(false)}
+                            onClick={() => {
+                              rememberOrigin("vencimentos");
+                              onOpenChange(false);
+                            }}
                             className="group flex items-center gap-2.5 py-2"
                           >
                             <span

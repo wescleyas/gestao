@@ -28,12 +28,13 @@ import { clientAppRows, clientServers, indexMonth } from "@/lib/derive";
 import { brl, currentMonth, formatDateBR, monthLabel, toneClasses } from "@/lib/format";
 import type { Client } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { searchSuggestion, selectSearchClient, setSearchQuery, useSearchState } from "@/lib/searchState";
+import { rememberOrigin } from "@/lib/origin";
 
 export function SearchPage() {
   const db = useDatabase();
   const month = currentMonth();
-  const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { query, selectedId } = useSearchState();
   const [paying, setPaying] = useState<Client | null>(null);
   const [editing, setEditing] = useState<Client | null>(null);
   const [deleting, setDeleting] = useState<Client | null>(null);
@@ -71,7 +72,7 @@ export function SearchPage() {
     const snapshotClients = db.clients.filter((row) => row.id === client.id);
     const snapshotApps = db.clientApps.filter((row) => row.client_id === client.id);
     deleteClients([client.id]);
-    setSelectedId(null);
+    selectSearchClient(null);
     toast.success(`${client.name} excluído.`, {
       duration: 6000,
       action: {
@@ -103,12 +104,9 @@ export function SearchPage() {
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          autoFocus
+          autoFocus={!query}
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setSelectedId(null);
-          }}
+          onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="Nome, carteira, app, servidor, MAC, chave ou observação…"
           aria-label="Pesquisar cliente"
           className="h-12 pl-10 text-base shadow-soft"
@@ -126,10 +124,7 @@ export function SearchPage() {
             {db.clients.slice(0, 6).map((client) => (
               <button
                 key={client.id}
-                onClick={() => {
-                  setQuery(client.name);
-                  setSelectedId(client.id);
-                }}
+                onClick={() => searchSuggestion(client.name, client.id)}
                 className="rounded-full border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
               >
                 {client.name}
@@ -157,7 +152,7 @@ export function SearchPage() {
                 return (
                   <li key={client.id}>
                     <button
-                      onClick={() => setSelectedId(client.id)}
+                      onClick={() => selectSearchClient(client.id)}
                       className={cn(
                         "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors",
                         selected?.id === client.id ? "bg-primary/8 ring-1 ring-inset ring-primary/20" : "hover:bg-muted",
@@ -308,7 +303,10 @@ export function SearchPage() {
                       <Button variant="outline" size="sm" className="h-8 text-[11px]" onClick={() => setPaying(selected)}>
                         <Receipt className="h-3.5 w-3.5" /> Receber
                       </Button>
-                      <Link to={`/pagamentos?tab=${encodeURIComponent(selected.tab)}&focus=${selected.id}`}>
+                      <Link
+                        to={`/pagamentos?tab=${encodeURIComponent(selected.tab)}&focus=${selected.id}&from=pesquisa`}
+                        onClick={() => rememberOrigin("pesquisa")}
+                      >
                         <Button variant="ghost" size="sm" className="h-8 text-[11px]">
                           Abrir painel
                         </Button>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowDown,
   ArrowUp,
@@ -38,13 +38,16 @@ import {
 } from "@/lib/format";
 import type { Client, PaymentStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { returnToOrigin } from "@/lib/origin";
 
 export function PaymentsPage() {
   const db = useDatabase();
   const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
   const tab = params.get("tab") ?? "Clientes";
   const month = params.get("month") ?? currentMonth();
   const focus = params.get("focus");
+  const from = params.get("from");
   const shortcut = params.get("shortcut") as "pending" | "today" | "tomorrow" | "progress" | null;
   const date = params.get("date") ?? todayISO();
   const status = (params.get("status") as PaymentStatus | "all" | null) ?? "all";
@@ -137,6 +140,12 @@ export function PaymentsPage() {
 
   const sortBy = (key: "name" | "due_day" | "value") =>
     setParam({ sort: key, dir: sort === key && dir !== "desc" ? "desc" : "asc" });
+
+  /** Fecha o pagamento e, se veio de outro painel, volta para o mesmo ponto. */
+  const closeSelectedClient = () => {
+    setSelectedClient(null);
+    returnToOrigin(nav, from);
+  };
 
   const sortIcon = (key: string) =>
     sort !== key ? <ArrowUpDown className="h-3 w-3 opacity-45" /> : dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
@@ -555,7 +564,7 @@ export function PaymentsPage() {
           month={month}
           payment={index.byClient.get(selectedClient.id)}
           accounts={accounts}
-          onClose={() => setSelectedClient(null)}
+          onClose={closeSelectedClient}
         />
       )}
 

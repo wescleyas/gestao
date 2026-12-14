@@ -38,6 +38,7 @@ import {
 import { brl, currentMonth, greeting, monthLabel, monthShort, toneClasses } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Client } from "@/lib/types";
+import { rememberOrigin } from "@/lib/origin";
 
 export function HomePage() {
   const db = useDatabase();
@@ -545,6 +546,7 @@ function DueList({
               />
               <Link
                 to={`/pagamentos?tab=${encodeURIComponent(client.tab)}&month=${month}&focus=${client.id}&from=inicio`}
+                onClick={() => rememberOrigin("inicio")}
                 className="flex min-w-0 flex-1 items-center gap-2"
               >
                 <span

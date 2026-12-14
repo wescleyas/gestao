@@ -48,7 +48,7 @@ O app instalado avisa sobre versões novas em **Ajustes → Atualizações**, co
 
 - **Início** — recebido no mês, a receber, atrasos, vencimentos de hoje/amanhã, evolução de 6 meses, progresso e maiores mensalidades.
 - **Cadastro** — duas carteiras (Clientes e Victor 2), busca, filtros por app/servidor/situação, ordenação, seleção múltipla, edição e exclusão com desfazer. Busca, filtros e ordenação ficam guardados: continuam ativos ao trocar de carteira, navegar entre telas e reabrir o app, e só saem em **Limpar**. Cada cliente aceita **até 4 servidores** e vários apps com MAC/chave.
-- **Pagamentos** — referência mensal, visão por carteira, confirmação individual ou em lote, adiantamento de meses, conta (Mercado Pago/PicPay), data de recebimento, alteração do dia de vencimento em atraso e desfazer.
+- **Pagamentos** — referência mensal, visão por carteira, confirmação individual ou em lote, adiantamento de meses, conta (Mercado Pago/PicPay), data de recebimento, alteração do dia de vencimento em atraso e desfazer. Ao abrir um cliente pelo Início, Pesquisa ou Lembretes e fechar/confirmar o pagamento, o app volta ao painel de origem na mesma posição de rolagem.
 - **Relatórios** — KPIs, período configurável, previsto × recebido, receita por mês/carteira/conta, atrasos por faixa, lista de clientes e exportação em PDF.
 - **Pesquisa** — busca global em nome, carteira, app, servidores, MAC, chave e observações.
 - **Catálogo** — apps e servidores com contagem de uso.
