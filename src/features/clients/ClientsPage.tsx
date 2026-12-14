@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Filter,
   KeyRound,
+  MoreVertical,
   Pencil,
   Plus,
   RotateCcw,
@@ -24,12 +25,15 @@ import {
   Button,
   Card,
   Checkbox,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   EmptyState,
   Input,
   InputSelect,
   PageHeader,
   Popover,
-  Tooltip,
 } from "@/components/ui";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { ClientDetailSheet } from "@/features/clients/ClientDetailSheet";
@@ -432,20 +436,20 @@ export function ClientsPage() {
         </ul>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="data-table w-full min-w-[46rem] table-fixed text-sm">
+          <table className="data-table pairs w-full min-w-[46rem] table-fixed text-sm">
             <colgroup>
               <col className="w-11" />
-              <col className="w-[23%]" />
-              <col className="w-[5%]" />
+              <col className="w-[26%]" />
+              <col className="w-[5.5%]" />
               <col className="w-[10%]" />
               <col className="w-[13%]" />
-              <col className="w-[17%]" />
+              <col className="w-[23%]" />
               <col className="w-[8%]" />
-              <col className="w-[7rem]" />
+              <col className="w-12" />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
               <tr className="h-9 text-[10px] uppercase tracking-wider">
-                <th>
+                <th className="text-left">
                   <Checkbox
                     aria-label="Selecionar todos"
                     checked={allSelected}
@@ -468,16 +472,14 @@ export function ClientsPage() {
                 <th className="text-left">Aplicativo</th>
                 <th className="text-left">Servidores</th>
                 <th className="text-center">Situação</th>
-                <th className="text-right">Ações</th>
+                <th className="text-right">
+                  <span className="sr-only">Ações rápidas</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((client) => {
                 const servers = clientServers(client);
-                const totalApps = clientAppRows(
-                  client,
-                  db.clientApps.filter((app) => app.client_id === client.id),
-                ).length;
                 return (
                   <tr
                     key={client.id}
@@ -533,14 +535,10 @@ export function ClientsPage() {
                       {client.app ? (
                         <button
                           onClick={() => setDetail(client)}
-                          className="flex min-w-0 items-center gap-1.5 text-left"
+                          className="block w-full truncate text-left text-xs font-medium"
+                          title={client.app}
                         >
-                          <span className="truncate text-xs font-medium">{client.app}</span>
-                          {totalApps > 1 && (
-                            <span className="shrink-0 rounded bg-muted px-1 text-[9px] font-bold text-muted-foreground">
-                              +{totalApps - 1}
-                            </span>
-                          )}
+                          {client.app}
                         </button>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
@@ -571,28 +569,29 @@ export function ClientsPage() {
                       </Badge>
                     </td>
                     <td>
-                      <div className="flex items-center justify-end gap-0.5">
-                        <Tooltip label="Aplicativos e códigos">
-                          <Button variant="ghost" size="icon-sm" onClick={() => setDetail(client)} aria-label="Aplicativos e códigos">
-                            <KeyRound className="h-3.5 w-3.5" />
-                          </Button>
-                        </Tooltip>
-                        <Tooltip label="Editar">
-                          <Button variant="ghost" size="icon-sm" onClick={() => setEditing(client)} aria-label="Editar">
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        </Tooltip>
-                        <Tooltip label="Excluir">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-danger hover:bg-danger/10 hover:text-danger"
-                            onClick={() => remove([client])}
-                            aria-label="Excluir"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </Tooltip>
+                      <div className="flex items-center justify-end">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Ações rápidas de ${client.name}`}
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                            <DropdownMenuItem onSelect={() => setEditing(client)}>
+                              <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => remove([client])}
+                              className="text-danger data-[highlighted]:bg-danger/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </td>
                   </tr>

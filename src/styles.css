@@ -272,6 +272,23 @@
 .data-table td:last-child {
   padding-inline-end: 0.875rem;
 }
+/* Colunas relacionadas respiram juntas: Dia→Valor, Aplicativo→Servidores, Situação→Ações. */
+.data-table.pairs th:nth-child(3),
+.data-table.pairs td:nth-child(3),
+.data-table.pairs th:nth-child(5),
+.data-table.pairs td:nth-child(5),
+.data-table.pairs th:nth-child(7),
+.data-table.pairs td:nth-child(7) {
+  padding-inline-end: 0.375rem;
+}
+.data-table.pairs th:nth-child(4),
+.data-table.pairs td:nth-child(4),
+.data-table.pairs th:nth-child(6),
+.data-table.pairs td:nth-child(6),
+.data-table.pairs th:nth-child(8),
+.data-table.pairs td:nth-child(8) {
+  padding-inline-start: 0.375rem;
+}
 
 @keyframes rise {
   from {

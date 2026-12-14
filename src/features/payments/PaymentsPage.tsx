@@ -398,7 +398,7 @@ export function PaymentsPage() {
             </colgroup>
             <thead className="bg-muted/80">
               <tr className="h-9 text-[10px] uppercase tracking-wider">
-                <th>
+                <th className="text-left">
                   <Checkbox
                     aria-label="Selecionar todos os pendentes"
                     checked={allPicked}
