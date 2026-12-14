@@ -20,3 +20,6 @@ android/app/src/main/assets/capacitor.plugins.json
 # Sistema
 Thumbs.db
 .DS_Store
+
+# Logs de build local
+android/build-log.txt
