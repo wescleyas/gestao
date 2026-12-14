@@ -495,6 +495,22 @@ export function clearAllData() {
   emit();
 }
 
+/**
+ * Devolve a carteira ao estado de instalação: cadastro, pagamentos e histórico
+ * saem. O catálogo de apps/servidores e as contas padrão continuam, para o app
+ * não recriar itens equivalentes com outros ids (o que duplicaria tudo na
+ * sincronização por conta).
+ */
+export function resetWallet() {
+  replaceDatabase({
+    ...createEmptyDatabase(),
+    apps: state.apps,
+    servers: state.servers,
+    accounts: state.accounts,
+    settings: state.settings,
+  });
+}
+
 export function todayForInput() {
   return todayISO();
 }

@@ -9,14 +9,28 @@ import {
   ExternalLink,
   Link2,
   Loader2,
-  LogOut,
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   TriangleAlert,
+  Unlink,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Button, Card, Input, Label, Switch } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Switch,
+} from "@/components/ui";
 import {
   ONEDRIVE_REDIRECT_URI,
   completeOneDriveAuth,
@@ -32,11 +46,14 @@ import {
   useOneDrive,
   type OneDriveFile,
 } from "@/lib/onedrive";
+import { useSession } from "@/lib/auth";
+import { resetWallet } from "@/lib/store";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function OneDrivePanel() {
   const state = useOneDrive();
+  const session = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   const [clientId, setClientId] = useState(state.config.clientId);
@@ -46,6 +63,7 @@ export function OneDrivePanel() {
   const [searching, setSearching] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unlinkOpen, setUnlinkOpen] = useState(false);
   const handled = useRef(false);
 
   const linked = !!state.config.file;
@@ -118,6 +136,17 @@ export function OneDrivePanel() {
       () => linkOneDriveFile(file),
       "Planilha vinculada. O app agora sincroniza com este arquivo.",
     );
+  }
+
+  /**
+   * Desvincular a planilha devolve o app ao estado inicial: sem vínculo e sem
+   * dados de clientes/pagamentos. O arquivo no OneDrive não é tocado.
+   */
+  function unlinkSheet() {
+    disconnectOneDrive(false);
+    resetWallet();
+    setUnlinkOpen(false);
+    toast.success("Planilha desvinculada. A carteira está vazia.");
   }
 
   return (
@@ -453,28 +482,67 @@ export function OneDrivePanel() {
                   aria-label="Sincronizar automaticamente"
                 />
               </label>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-9 text-danger hover:bg-danger/10 hover:text-danger"
-                onClick={() => {
-                  disconnectOneDrive(false);
-                  toast.success("Planilha desvinculada.");
-                }}
-                disabled={state.busy}
-              >
-                <LogOut className="h-3.5 w-3.5" /> Desvincular
-              </Button>
             </div>
 
-            <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground">
-              <RefreshCw className="mt-0.5 h-3 w-3 shrink-0" />
-              O envio acontece logo após cada alteração (com pequeno debounce) e o app consulta a
-              planilha a cada 45 segundos para trazer edições feitas no OneDrive. Mantenha esta aba aberta
-              para a sincronização em tempo real.
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-t border-border/60 pt-2.5">
+              <p className="flex max-w-xl items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground">
+                <RefreshCw className="mt-0.5 h-3 w-3 shrink-0" />
+                O envio acontece logo após cada alteração (com pequeno debounce) e o app consulta a
+                planilha a cada 45 segundos para trazer edições feitas no OneDrive. Mantenha esta aba aberta
+                para a sincronização em tempo real.
+              </p>
+              <button
+                type="button"
+                onClick={() => setUnlinkOpen(true)}
+                className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-medium text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Unlink className="h-3 w-3" /> Desvincular planilha
+              </button>
+            </div>
           </div>
         )}
+
+        <Dialog open={unlinkOpen} onOpenChange={setUnlinkOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Desvincular planilha?</DialogTitle>
+              <DialogDescription>
+                {state.config.file?.name ?? "A planilha vinculada"} deixa de ser sincronizada com o
+                aplicativo.
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-2 text-[11px] leading-relaxed text-muted-foreground">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
+                O arquivo no OneDrive não é alterado nem apagado.
+              </li>
+              <li className="flex items-start gap-2">
+                <Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />
+                Clientes, pagamentos e histórico deste aparelho são apagados — o app volta vazio, como
+                recém-instalado.
+              </li>
+              {session?.cloud && (
+                <li className="flex items-start gap-2">
+                  <Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />
+                  A carteira da conta na nuvem também é esvaziada, para nenhum outro aparelho recuperar os
+                  dados.
+                </li>
+              )}
+              <li className="flex items-start gap-2">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                A conta Microsoft continua conectada, caso queira vincular outra planilha depois.
+              </li>
+            </ul>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setUnlinkOpen(false)}>
+                Cancelar
+              </Button>
+              <Button variant="danger" onClick={unlinkSheet}>
+                <Unlink className="h-3.5 w-3.5" /> Desvincular e limpar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {error && (
           <p

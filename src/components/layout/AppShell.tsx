@@ -5,13 +5,17 @@ import {
   Boxes,
   ChartNoAxesCombined,
   ChevronRight,
+  Cloud,
   CloudUpload,
   Command as CommandIcon,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   Moon,
+  MoreVertical,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   Sun,
@@ -19,12 +23,28 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { Button, Dialog, DialogContent, DialogTitle, Tooltip, TooltipProvider, Avatar, Badge } from "@/components/ui";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipProvider,
+} from "@/components/ui";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { RemindersSheet } from "@/components/layout/RemindersSheet";
+import { toast } from "sonner";
 import { useDatabase } from "@/lib/store";
 import { useSession, signOut } from "@/lib/auth";
-import { useCloudStatus, useCloudSync } from "@/lib/cloudSync";
+import { syncNow as cloudSyncNow, useCloudStatus, useCloudSync } from "@/lib/cloudSync";
+import { syncNow as oneDriveSyncNow, useOneDrive } from "@/lib/onedrive";
 import { CLIENT_TABS, dailyDue } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 import { formatDateTime, currentMonth } from "@/lib/format";
@@ -48,6 +68,7 @@ export function AppShell() {
   const db = useDatabase();
   const session = useSession();
   const cloud = useCloudStatus();
+  const oneDrive = useOneDrive();
   useCloudSync(session);
   const nav = useNavigate();
   const loc = useLocation();
@@ -55,6 +76,32 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const linkedSheet = !!oneDrive.config.file;
+
+  /** Ação única do menu: planilha vinculada tem prioridade sobre a conta. */
+  async function quickSync() {
+    if (syncing) return;
+    if (!linkedSheet && !session?.cloud) {
+      nav("/backup");
+      return;
+    }
+    setSyncing(true);
+    try {
+      if (linkedSheet) {
+        await oneDriveSyncNow();
+        toast.success("Planilha sincronizada com o OneDrive.");
+      } else {
+        await cloudSyncNow();
+        toast.success("Carteira sincronizada com a conta.");
+      }
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "Não foi possível sincronizar agora.");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -249,32 +296,58 @@ export function AppShell() {
                   Novo cliente
                 </Button>
               </Link>
-              <button
-                onClick={() => setRemindersOpen(true)}
-                className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                aria-label={`Lembretes de vencimento${dueCount ? `: ${dueCount}` : ""}`}
-              >
-                <Bell className="h-[18px] w-[18px]" />
-                {dueCount > 0 && (
-                  <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-bold text-white ring-2 ring-background">
-                    {dueCount}
-                  </span>
-                )}
-              </button>
-              <Tooltip label={dark ? "Tema claro" : "Tema escuro"}>
-                <button
-                  onClick={toggle}
-                  className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  aria-label="Alternar tema"
-                >
-                  {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-                </button>
-              </Tooltip>
-              <Link to="/ajustes" className="hidden sm:block" aria-label="Ajustes">
-                <span className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                  <Settings className="h-[18px] w-[18px]" />
-                </span>
-              </Link>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
+                    aria-label="Ações rápidas"
+                  >
+                    <MoreVertical className="h-[18px] w-[18px]" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem onSelect={() => void quickSync()} disabled={syncing}>
+                    {syncing ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4 text-muted-foreground" />
+                    )}
+                    <span className="flex-1">{syncing ? "Sincronizando…" : "Sincronizar agora"}</span>
+                    <span className="text-[10px] font-normal text-muted-foreground">
+                      {linkedSheet ? "OneDrive" : session?.cloud ? "conta" : "local"}
+                    </span>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuSeparator />
+
+                  <DropdownMenuItem onSelect={() => setRemindersOpen(true)}>
+                    <Bell className="h-4 w-4 text-muted-foreground" />
+                    <span className="flex-1">Lembretes</span>
+                    {dueCount > 0 && (
+                      <span className="grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-bold text-white">
+                        {dueCount}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => toggle()}>
+                    {dark ? (
+                      <Sun className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <Moon className="h-4 w-4 text-muted-foreground" />
+                    )}
+                    <span className="flex-1">{dark ? "Tema claro" : "Tema escuro"}</span>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuSeparator />
+
+                  <DropdownMenuItem onSelect={() => nav("/ajustes")}>
+                    <Settings className="h-4 w-4 text-muted-foreground" />
+                    <span className="flex-1">Ajustes</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
               <Link to="/pesquisa" className="hidden" aria-hidden>
                 <Search />
               </Link>
@@ -445,14 +518,12 @@ function CloudPill({ status }: { status: ReturnType<typeof useCloudStatus> }) {
     <Tooltip label={`Conta na nuvem · ${label}`}>
       <Link
         to="/backup"
-        className="flex h-9 items-center gap-1.5 rounded-lg px-2 transition-colors hover:bg-muted"
+        className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-muted"
         aria-label={`Sincronização da conta: ${label}`}
       >
-        <span className={`grid h-6 w-6 place-items-center rounded-md ring-1 ring-inset ${tone}`}>
-          <span className="h-1.5 w-1.5 rounded-full bg-current" />
-        </span>
-        <span className={`hidden text-[11px] font-semibold sm:inline ${status.phase === "error" ? "text-danger" : "text-muted-foreground"}`}>
-          {label}
+        <span className={`relative grid h-7 w-7 place-items-center rounded-md ring-1 ring-inset ${tone}`}>
+          <Cloud className="h-4 w-4" />
+          <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-current ring-2 ring-background" />
         </span>
       </Link>
     </Tooltip>

@@ -85,7 +85,7 @@ Observações técnicas:
 - O envio usa upload simples do Graph (arquivos até 4 MB — o backup normal fica bem abaixo disso).
 - A atualização “em tempo real” é feita por envio com debounce de ~1,5 s e consulta periódica enquanto a aba estiver aberta. Webhooks do Graph exigem um endpoint público, que não existe em uma build estática.
 - Ao vincular, o conteúdo da planilha substitui a base local. Exporte um backup antes se necessário.
-- Desvincular mantém a base local intacta e interrompe o envio automático.
+- Desvincular uma planilha é discreto e pede confirmação: a carteira volta ao estado inicial (sem clientes, pagamentos ou histórico), a conta Microsoft continua conectada e o arquivo no OneDrive não é alterado. Em sessão de conta na nuvem, a carteira da conta também é esvaziada para não reaparecer em outro aparelho.
 
 ## Estrutura
 
