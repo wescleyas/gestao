@@ -103,6 +103,18 @@ export function createEmptyDatabase(): Database {
   };
 }
 
+/**
+ * Reconhece a carteira de exemplo do painel. Serve para não levar a
+ * demonstração para dentro de uma conta real quando o navegador já tinha a
+ * base antiga gravada.
+ */
+export function isSampleWallet(db: Pick<Database, "clients" | "payments">): boolean {
+  if (db.clients.length !== NAMES.length) return false;
+  const names = new Set(NAMES);
+  if (!db.clients.every((client) => names.has(client.name))) return false;
+  return db.payments.every((payment) => (payment.recorded_by ?? "").includes("Demonstra"));
+}
+
 export function createSeedDatabase(): Database {
   const random = rng(73191);
   const now = new Date();

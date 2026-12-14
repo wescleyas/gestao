@@ -1,7 +1,7 @@
 ﻿import { useSyncExternalStore } from "react";
 import type { AppRowDraft, CatalogItem, Client, ClientApp, Database, Payment, SyncSettings } from "./types";
 import { reconcileClientApps } from "./derive";
-import { createEmptyDatabase, createSeedDatabase } from "./seed";
+import { createEmptyDatabase, createSeedDatabase, isSampleWallet } from "./seed";
 import { uid } from "./utils";
 import { todayISO } from "./format";
 import { stampDatabase } from "./merge";
@@ -455,10 +455,11 @@ export function resetDemoData() {
 
 /**
  * Troca a demonstração por uma carteira vazia ao entrar numa conta de verdade:
- * conta nova nunca herda os clientes de exemplo.
+ * conta nova nunca herda os clientes de exemplo. Vale também para navegadores
+ * que ainda guardam a base de exemplo de versões anteriores.
  */
 export function discardDemoWallet() {
-  if (!isDemoWallet()) return;
+  if (!isDemoWallet() && !(isSampleWallet(state) && state.audit.length === 0)) return;
   state = createEmptyDatabase();
   persist(state);
   try {

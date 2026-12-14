@@ -4,6 +4,8 @@ import { ArrowRight, BarChart3, CheckCircle2, Cloud, MonitorSmartphone, ShieldCh
 import { toast } from "sonner";
 import { Button, Input, Label } from "@/components/ui";
 import { authMode, demoCredentials, setAuthMode, signIn, signInDemo, signUp, type AuthMode } from "@/lib/auth";
+import { cloudDiagnose } from "@/lib/cloud";
+import { APP_VERSION } from "@/lib/appUpdate";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme";
 
@@ -19,6 +21,9 @@ export function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [diag, setDiag] = useState("");
+  const [diagOk, setDiagOk] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   const target = (location.state as { from?: string } | null)?.from ?? "/inicio";
   const cloud = scope === "cloud";
@@ -62,6 +67,18 @@ export function AuthPage() {
     setBusy(false);
     toast.success("Você entrou na demonstração.");
     nav("/inicio", { replace: true });
+  }
+
+  async function diagnose() {
+    setChecking(true);
+    setDiag("");
+    try {
+      const result = await cloudDiagnose();
+      setDiagOk(result.ok);
+      setDiag(result.ok ? `conexão ok · ${result.ms} ms` : `${result.host}: ${result.detail}`);
+    } finally {
+      setChecking(false);
+    }
   }
 
   return (
@@ -123,7 +140,7 @@ export function AuthPage() {
         <div className="relative z-10 flex items-center gap-4 text-[11px] text-white/55">
           <span>{new Date().getFullYear()} © Gestão</span>
           <span className="h-1 w-1 rounded-full bg-white/30" />
-          <span>Conta na nuvem · dados iguais em todo dispositivo</span>
+          <span>Conta na nuvem · dados iguais em todo dispositivo · v{APP_VERSION}</span>
         </div>
       </aside>
 
@@ -216,9 +233,28 @@ export function AuthPage() {
             </div>
 
             {error && (
-              <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-xs font-medium text-danger">
-                {error}
-              </p>
+              <div className="space-y-1.5">
+                <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-xs font-medium text-danger">
+                  {error}
+                </p>
+                {cloud && (
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void diagnose()}
+                      disabled={checking}
+                      className="text-[10px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      {checking ? "Testando conexão…" : "Testar conexão com a nuvem"}
+                    </button>
+                    {diag && (
+                      <span className={cn("text-right text-[10px]", diagOk ? "text-success" : "text-danger")}>
+                        {diag}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
             {notice && (
               <p role="status" className="rounded-lg bg-primary/10 px-3 py-2 text-xs font-medium text-primary">

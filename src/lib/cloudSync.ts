@@ -26,10 +26,12 @@ import {
 import {
   applyRemoteDatabase,
   getDatabase,
+  isDemoWallet,
   isPristine,
   subscribeDatabase,
 } from "./store";
 import type { Database } from "./types";
+import { isSampleWallet } from "./seed";
 
 export type CloudPhase = "off" | "connecting" | "syncing" | "ready" | "error";
 
@@ -129,13 +131,14 @@ async function pull() {
   try {
     const { doc } = await readDoc<CloudSnapshot>(userId);
     const local = getDatabase();
+    const fresh = isPristine() || isDemoWallet() || (isSampleWallet(local) && local.audit.length === 0);
 
     if (!doc) {
       /*
        * Primeira vez desta conta na nuvem. Se ela já usava o sistema original,
        * a carteira antiga toma o lugar da demonstração e vira o documento.
        */
-      const legacy = await deviceOrLegacy(local);
+      const legacy = await deviceOrLegacy(local, fresh);
       if (legacy) {
         applying = true;
         applyRemoteDatabase(legacy);
@@ -148,7 +151,7 @@ async function pull() {
     }
 
     // Aparelho recém-instalado não leva a demonstração para dentro da conta.
-    const merged = isPristine() ? fromSnapshot(doc, local) : mergeDatabases(local, doc);
+    const merged = fresh ? fromSnapshot(doc, local) : mergeDatabases(local, doc);
     if (!sameContent(merged, local)) {
       applying = true;
       applyRemoteDatabase(merged);
@@ -311,8 +314,8 @@ async function readLegacy() {
  * Base que deve valer como ponto de partida: o que já existe neste aparelho ou,
  * num aparelho recém-instalado, a carteira antiga da conta.
  */
-async function deviceOrLegacy(local: Database): Promise<Database | null> {
-  if (!isPristine()) return null;
+async function deviceOrLegacy(local: Database, fresh: boolean): Promise<Database | null> {
+  if (!fresh) return null;
   try {
     const legacy = await readLegacy();
     if (!legacy.clients.length && !legacy.apps.length && !legacy.payments.length) return null;
