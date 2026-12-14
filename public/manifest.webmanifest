@@ -1,0 +1,19 @@
+{
+  "name": "Gestão · Painel de clientes",
+  "short_name": "Gestão",
+  "description": "Carteira de clientes, mensalidades, relatórios e backup em um só lugar.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#0f3f3a",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
