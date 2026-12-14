@@ -262,7 +262,7 @@ export function AppShell() {
 
         {/* Main column */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="app-topbar sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/70 bg-background/85 px-3 backdrop-blur-xl sm:h-16 sm:px-5">
+          <header className="app-topbar sticky top-0 z-30 flex items-center gap-2 border-b border-border/70 bg-background/85 px-3 backdrop-blur-xl sm:px-5">
             <button
               onClick={() => setMobileMenu(true)}
               className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground lg:hidden"
@@ -422,7 +422,7 @@ export function AppShell() {
             className="left-0 top-0 h-dvh max-h-dvh w-[17rem] max-w-[85vw] translate-x-0 translate-y-0 gap-0 rounded-none border-0 bg-sidebar p-0 text-sidebar-foreground data-[state=closed]:slide-out-to-left"
           >
             <DialogTitle className="sr-only">Menu</DialogTitle>
-            <div className="flex items-center justify-between px-4 pb-2 pt-4">
+            <div className="flex items-center justify-between px-4 pb-2 pt-[calc(1rem+env(safe-area-inset-top))]">
               <span className="font-display text-lg font-bold">Gestão</span>
               <button
                 onClick={() => setMobileMenu(false)}

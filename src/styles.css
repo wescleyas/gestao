@@ -349,6 +349,22 @@
   background: var(--success);
 }
 
+/*
+ * APK em edge-to-edge (Android 15+): a WebView desenha por baixo da status bar.
+ * A altura reserva a faixa do sistema e mantém os controles abaixo dos ícones.
+ * No navegador/PWA o inset é aplicado igual; em desktop vale 0px.
+ */
+header.app-topbar {
+  height: calc(3.5rem + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (min-width: 640px) {
+  header.app-topbar {
+    height: calc(4rem + env(safe-area-inset-top, 0px));
+  }
+}
+
 @media (max-width: 640px) {
   /* Legibilidade em telas pequenas: sobe um degrau os textos compactos. */
   .text-\[9px\] {
