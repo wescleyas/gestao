@@ -91,8 +91,8 @@ export function PaymentDialog({
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
-          <div className="border-b bg-primary/5 px-4 py-4">
+        <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
+          <div className="shrink-0 border-b bg-primary/5 px-4 py-4">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-sm">
                 <span className="grid h-7 w-7 place-items-center rounded-md bg-primary/10 text-primary">
@@ -107,7 +107,10 @@ export function PaymentDialog({
             </p>
           </div>
 
-          <form onSubmit={submit} className="space-y-3 px-4 py-3">
+          <form
+            onSubmit={submit}
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+          >
             {servers.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {servers.map((server) => (
