@@ -47,21 +47,16 @@ import {
 } from "@/lib/derive";
 import { brl, formatDateBR, toneClasses } from "@/lib/format";
 import { deleteClients, restoreClients, useDatabase } from "@/lib/store";
-import type { Client, SortDir, SortKey } from "@/lib/types";
+import { clearClientFilters, toggleClientSort, updateClientFilters, useClientFilters } from "@/lib/clientFilters";
+import type { Client, SortKey } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-type StatusFilter = "all" | "active" | "inactive";
 
 export function ClientsPage() {
   const db = useDatabase();
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "Clientes";
   const focus = params.get("focus");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [server, setServer] = useState("");
-  const [apps, setApps] = useState<string[]>([]);
-  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "due_day", dir: "asc" });
+  const { query, apps, server, status, sort } = useClientFilters();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Client | "new" | null>(null);
   const [detail, setDetail] = useState<Client | null>(null);
@@ -93,7 +88,6 @@ export function ClientsPage() {
 
   useEffect(() => {
     setSelected(new Set());
-    setQuery("");
   }, [tab]);
 
   const tabClients = useMemo(() => db.clients.filter((client) => client.tab === tab), [db.clients, tab]);
@@ -131,11 +125,7 @@ export function ClientsPage() {
     return [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [db.apps, tabClients]);
 
-  const toggleSort = (key: SortKey) => {
-    setSort((current) =>
-      current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" },
-    );
-  };
+  const toggleSort = (key: SortKey) => toggleClientSort(key);
 
   const sortIcon = (key: SortKey) =>
     sort.key !== key ? (
@@ -172,10 +162,7 @@ export function ClientsPage() {
   const filtersActive = !!query || apps.length > 0 || !!server || status !== "all";
 
   function clearFilters() {
-    setQuery("");
-    setApps([]);
-    setServer("");
-    setStatus("all");
+    clearClientFilters();
   }
 
   return (
@@ -244,7 +231,7 @@ export function ClientsPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => updateClientFilters({ query: event.target.value })}
               placeholder="Buscar por nome, app, MAC, chave ou servidor…"
               className="h-9 pl-9"
               aria-label="Buscar clientes"
@@ -272,9 +259,11 @@ export function ClientsPage() {
                     <Checkbox
                       checked={apps.includes(app)}
                       onChange={() =>
-                        setApps((current) =>
-                          current.includes(app) ? current.filter((item) => item !== app) : [...current, app],
-                        )
+                        updateClientFilters({
+                          apps: apps.includes(app)
+                            ? apps.filter((item) => item !== app)
+                            : [...apps, app],
+                        })
                       }
                     />
                     <span className="truncate">{app}</span>
@@ -290,7 +279,7 @@ export function ClientsPage() {
               aria-label="Filtrar por servidor"
               className="h-9 w-40 text-xs"
               value={server}
-              onChange={(event) => setServer(event.target.value)}
+              onChange={(event) => updateClientFilters({ server: event.target.value })}
             >
               <option value="">Todos os servidores</option>
               {db.servers.map((item) => (
@@ -310,7 +299,7 @@ export function ClientsPage() {
               ).map(([key, label]) => (
                 <button
                   key={key}
-                  onClick={() => setStatus(key)}
+                  onClick={() => updateClientFilters({ status: key })}
                   className={cn(
                     "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
                     status === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
