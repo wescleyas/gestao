@@ -10,7 +10,7 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 // A versão do app vem do package.json: um único lugar para site e APK.
-def pkg = new JsonSlurper().parseText(file('../package.json').text)
+def pkg = new JsonSlurper().parseText(file('../../package.json').text)
 def (vMajor, vMinor, vPatch) = pkg.version.tokenize('.').collect { it.replaceAll(/\D/, '').toInteger() }
 def appVersionCode = vMajor * 10000 + vMinor * 100 + vPatch
 

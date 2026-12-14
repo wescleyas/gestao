@@ -417,20 +417,20 @@ export function ClientsPage() {
         </ul>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="data-table w-full min-w-[44rem] table-fixed text-sm">
+          <table className="data-table w-full min-w-[46rem] table-fixed text-sm">
             <colgroup>
-              <col className="w-9" />
-              <col className="w-[26%]" />
-              <col className="w-[7%]" />
+              <col className="w-11" />
+              <col className="w-[23%]" />
+              <col className="w-[5%]" />
+              <col className="w-[10%]" />
               <col className="w-[13%]" />
               <col className="w-[17%]" />
-              <col className="w-[19%]" />
-              <col className="w-[9%]" />
+              <col className="w-[8%]" />
               <col className="w-[7rem]" />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
               <tr className="h-9 text-[10px] uppercase tracking-wider">
-                <th className="pl-2">
+                <th>
                   <Checkbox
                     aria-label="Selecionar todos"
                     checked={allSelected}
@@ -439,21 +439,21 @@ export function ClientsPage() {
                     }
                   />
                 </th>
-                <th className="px-2 text-left">
+                <th className="text-left">
                   <button onClick={() => toggleSort("name")} className="inline-flex items-center gap-1 hover:text-foreground">
                     Cliente {sortIcon("name")}
                   </button>
                 </th>
-                <th className="px-1 text-center">
+                <th className="text-center">
                   <button onClick={() => toggleSort("due_day")} className="inline-flex items-center gap-1 hover:text-foreground">
                     Dia {sortIcon("due_day")}
                   </button>
                 </th>
-                <th className="px-2 text-right">Valor</th>
-                <th className="px-2 text-left">Aplicativo</th>
-                <th className="px-2 text-left">Servidores</th>
-                <th className="px-2 text-center">Situação</th>
-                <th className="px-2 text-right">Ações</th>
+                <th className="text-right">Valor</th>
+                <th className="text-left">Aplicativo</th>
+                <th className="text-left">Servidores</th>
+                <th className="text-center">Situação</th>
+                <th className="text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -470,7 +470,7 @@ export function ClientsPage() {
                     data-active={highlight === client.id}
                     className="h-12 scroll-mt-24"
                   >
-                    <td className="pl-2">
+                    <td>
                       <Checkbox
                         aria-label={`Selecionar ${client.name}`}
                         checked={selected.has(client.id)}
@@ -483,7 +483,7 @@ export function ClientsPage() {
                         }
                       />
                     </td>
-                    <td className="min-w-0 px-2">
+                    <td className="min-w-0">
                       <button
                         onClick={() => setDetail(client)}
                         className="flex min-w-0 items-center gap-2 text-left"
@@ -504,7 +504,7 @@ export function ClientsPage() {
                         </span>
                       </button>
                     </td>
-                    <td className="px-1 text-center">
+                    <td className="text-center">
                       {client.due_day ? (
                         <span className="inline-grid h-7 min-w-7 place-items-center rounded-md bg-muted px-1.5 text-xs font-bold tabular-nums">
                           {client.due_day}
@@ -513,8 +513,8 @@ export function ClientsPage() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="px-2 text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
-                    <td className="min-w-0 px-2">
+                    <td className="text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
+                    <td className="min-w-0">
                       {client.app ? (
                         <button
                           onClick={() => setDetail(client)}
@@ -531,7 +531,7 @@ export function ClientsPage() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="px-2">
+                    <td>
                       <div className="flex flex-wrap gap-1">
                         {servers.length ? (
                           servers.map((item) => (
@@ -550,12 +550,12 @@ export function ClientsPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-2 text-center">
+                    <td className="text-center">
                       <Badge tone={client.due_day ? "success" : "neutral"}>
                         {client.due_day ? "Ativo" : "Inativo"}
                       </Badge>
                     </td>
-                    <td className="px-2">
+                    <td>
                       <div className="flex items-center justify-end gap-0.5">
                         <Tooltip label="Aplicativos e códigos">
                           <Button variant="ghost" size="icon-sm" onClick={() => setDetail(client)} aria-label="Aplicativos e códigos">

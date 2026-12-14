@@ -389,16 +389,16 @@ export function PaymentsPage() {
         <div className="hidden overflow-x-auto md:block">
           <table className="data-table w-full min-w-[42rem] table-fixed text-sm">
             <colgroup>
-              <col className="w-9" />
-              <col className="w-[38%]" />
+              <col className="w-11" />
+              <col className="w-[36%]" />
               <col className="w-[8%]" />
-              <col className="w-[15%]" />
-              <col className="w-[20%]" />
-              <col className="w-[19%]" />
+              <col className="w-[14%]" />
+              <col className="w-[18%]" />
+              <col className="w-[16%]" />
             </colgroup>
             <thead className="bg-muted/80">
               <tr className="h-9 text-[10px] uppercase tracking-wider">
-                <th className="pl-2">
+                <th>
                   <Checkbox
                     aria-label="Selecionar todos os pendentes"
                     checked={allPicked}
@@ -408,23 +408,23 @@ export function PaymentsPage() {
                     }
                   />
                 </th>
-                <th className="px-2 text-left">
+                <th className="text-left">
                   <button onClick={() => sortBy("name")} className="inline-flex items-center gap-1 hover:text-foreground">
                     Cliente {sortIcon("name")}
                   </button>
                 </th>
-                <th className="px-1 text-center">
+                <th className="text-center">
                   <button onClick={() => sortBy("due_day")} className="inline-flex items-center gap-1 hover:text-foreground">
                     Dia {sortIcon("due_day")}
                   </button>
                 </th>
-                <th className="px-2 text-right">
+                <th className="text-right">
                   <button onClick={() => sortBy("value")} className="inline-flex items-center gap-1 hover:text-foreground">
                     Valor {sortIcon("value")}
                   </button>
                 </th>
-                <th className="px-2 text-left">Conta</th>
-                <th className="px-2 text-right">Pagamento</th>
+                <th className="text-left">Conta</th>
+                <th className="text-right">Pagamento</th>
               </tr>
             </thead>
             <tbody>
@@ -434,7 +434,7 @@ export function PaymentsPage() {
                 const overdue = isPaymentOverdue(client, month, state);
                 return (
                   <tr key={client.id} className="h-12">
-                    <td className="pl-2">
+                    <td>
                       <Checkbox
                         aria-label={`Selecionar ${client.name}`}
                         disabled={state !== "pending"}
@@ -448,7 +448,7 @@ export function PaymentsPage() {
                         }
                       />
                     </td>
-                    <td className="min-w-0 px-2">
+                    <td className="min-w-0">
                       <button
                         onClick={() => setSelectedClient(client)}
                         className="flex min-w-0 items-center gap-2 text-left"
@@ -470,7 +470,7 @@ export function PaymentsPage() {
                         </span>
                       </button>
                     </td>
-                    <td className="px-1 text-center">
+                    <td className="text-center">
                       <span
                         className={cn(
                           "inline-grid h-7 min-w-7 place-items-center rounded-md px-1.5 text-xs font-bold tabular-nums",
@@ -480,15 +480,15 @@ export function PaymentsPage() {
                         {client.due_day ?? "—"}
                       </span>
                     </td>
-                    <td className="px-2 text-right text-xs font-semibold tabular-nums">{brl(payment?.amount ?? client.value)}</td>
-                    <td className="min-w-0 px-2">
+                    <td className="text-right text-xs font-semibold tabular-nums">{brl(payment?.amount ?? client.value)}</td>
+                    <td className="min-w-0">
                       {payment ? (
                         <Badge tone={payment.account === "PicPay" ? "success" : "info"}>{payment.account}</Badge>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="px-2">
+                    <td>
                       <div className="flex items-center justify-end gap-1.5">
                         {state === "inactive" ? (
                           <Badge tone="neutral">Inativo</Badge>
@@ -508,7 +508,7 @@ export function PaymentsPage() {
                             <Wallet className="h-3 w-3" /> Receber
                           </Button>
                         )}
-                        <span className="hidden text-[10px] text-muted-foreground sm:inline">
+                        <span className="hidden text-[10px] text-muted-foreground xl:inline">
                           {payment ? dateInputFormat(payment.received_on) : ""}
                         </span>
                       </div>
