@@ -61,9 +61,11 @@ function useOneDriveRedirect(ready: boolean) {
     const params = new URLSearchParams(window.location.search);
     if (!params.get("code") && !params.get("error")) return;
     void import("@/lib/onedrive").then(({ completeOneDriveAuth }) =>
-      completeOneDriveAuth(params).then((ok) => {
+      completeOneDriveAuth(params).then(() => {
         window.history.replaceState(null, "", window.location.pathname);
-        window.location.hash = ok ? "#/backup" : "#/login";
+        // Sempre volta para a tela da planilha: em caso de erro, o painel mostra
+        // o motivo exato (o código AADSTS) em vez de jogar o usuário no login.
+        window.location.hash = "#/backup";
       }),
     );
   }, [ready]);

@@ -44,6 +44,11 @@ type Config = {
   knownRemoteModifiedAt: string | null;
   lastSyncAt: string | null;
   lastDirection: "pull" | "push" | "link" | null;
+  /** Conta Microsoft conectada, só para exibição. */
+  account: string | null;
+  /** Último erro de autenticação/link, guardado para não se perder na navegação. */
+  lastError: string | null;
+  lastErrorAt: string | null;
 };
 
 type Tokens = {
@@ -60,6 +65,7 @@ export type OneDriveState = {
   dirty: boolean;
   phase: "unlinked" | "ready" | "syncing" | "error";
   message: string | null;
+  lastError: string | null;
 };
 
 const emptyConfig: Config = {
@@ -69,6 +75,9 @@ const emptyConfig: Config = {
   knownRemoteModifiedAt: null,
   lastSyncAt: null,
   lastDirection: null,
+  account: null,
+  lastError: null,
+  lastErrorAt: null,
 };
 
 function readJson<T>(key: string): T | null {
@@ -130,7 +139,7 @@ const listeners = new Set<() => void>();
 let snapshot: OneDriveState = buildSnapshot();
 
 function buildSnapshot(): OneDriveState {
-  return { config, connected, busy, dirty, phase, message };
+  return { config, connected, busy, dirty, phase, message, lastError: config.lastError };
 }
 
 function emit() {
@@ -151,6 +160,63 @@ function persistConfig() {
   writeJson(CONFIG_KEY, config);
 }
 
+/**
+ * Mensagens da Microsoft vêm em inglês e com código AADSTS. O código é mapeado
+ * para a ação exata que resolve o problema, e o texto original fica no fim
+ * para conferência.
+ */
+const AUTH_HINTS: { test: RegExp; hint: string }[] = [
+  {
+    test: /AADSTS50011|AADSTS500113|reply address|redirect_?uri/i,
+    hint: `A URI de redirecionamento não confere com a cadastrada no Entra. Cadastre exatamente ${ONEDRIVE_REDIRECT_URI} na plataforma “Aplicativo de página única (SPA)”.`,
+  },
+  {
+    test: /AADSTS9002326|cross-origin|single-page/i,
+    hint: "O aplicativo no Entra está registrado como “Web”. Abra Autenticação, adicione a plataforma “Aplicativo de página única (SPA)” com a URI mostrada aqui e tente de novo.",
+  },
+  {
+    test: /AADSTS700016|AADSTS7000215|unauthorized_client|invalid_client|does not exist/i,
+    hint: "O client ID não foi encontrado no Entra. Copie o “ID do aplicativo (cliente)” na página de visão geral do registro, não o ID do objeto.",
+  },
+  {
+    test: /AADSTS65001|AADSTS90094|consent|insufficient privileges/i,
+    hint: "Falta autorizar a permissão Files.ReadWrite. Em “Permissões da API”, adicione a permissão delegada e conceda consentimento.",
+  },
+  {
+    test: /AADSTS50058|AADSTS50078|login_required|interaction_required|expired/i,
+    hint: "A sessão da Microsoft expirou. Conecte de novo e escolha a conta que guarda a planilha.",
+  },
+];
+
+function shorten(text: string) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > 240 ? `${clean.slice(0, 240)}…` : clean;
+}
+
+function authMessage(raw: string) {
+  const text = raw.trim() || "A Microsoft não concluiu a conexão.";
+  if (/access_denied/i.test(text)) return "Conexão cancelada na janela da Microsoft.";
+  const hint = AUTH_HINTS.find((entry) => entry.test.test(text))?.hint;
+  return hint ? `${hint} Detalhe: ${shorten(text)}` : shorten(text);
+}
+
+function rememberError(text: string | null) {
+  config = {
+    ...config,
+    lastError: text,
+    lastErrorAt: text ? new Date().toISOString() : null,
+  };
+  persistConfig();
+  emit();
+}
+
+export function clearOneDriveError() {
+  rememberError(null);
+  message = null;
+  if (phase === "error") phase = connected ? "ready" : "unlinked";
+  emit();
+}
+
 function setPhase(next: OneDriveState["phase"], detail: string | null = null) {
   phase = next;
   message = detail;
@@ -159,6 +225,7 @@ function setPhase(next: OneDriveState["phase"], detail: string | null = null) {
 
 function fail(error: unknown) {
   const text = error instanceof Error ? error.message : "Falha inesperada na sincronização.";
+  rememberError(text);
   setPhase("error", text);
   throw error instanceof Error ? error : new Error(text);
 }
@@ -183,22 +250,55 @@ export function setOneDriveClientId(clientId: string) {
   emit();
 }
 
+/** Um client ID de aplicativo é um GUID; evita salvar valor truncado. */
+export function isValidOneDriveClientId(value: string) {
+  return GUID.test(value.trim());
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function startOneDriveAuth() {
-  if (!config.clientId) throw new Error("Informe o ID do aplicativo (client ID) antes de conectar.");
+  const clientId = config.clientId.trim();
+  if (!clientId) throw new Error("Informe o ID do aplicativo (client ID) antes de conectar.");
+  if (!GUID.test(clientId)) {
+    throw new Error(
+      "O client ID está incompleto. Ele tem o formato 00000000-0000-0000-0000-000000000000 — copie de novo na visão geral do aplicativo no Entra.",
+    );
+  }
+  if (!ONEDRIVE_REDIRECT_URI) throw new Error("Não foi possível determinar a URI de redirecionamento.");
+  clearOneDriveError();
   const { verifier, challenge } = await pkce();
   const state = base64Url(crypto.getRandomValues(new Uint8Array(12)));
   writeJson(PKCE_KEY, { verifier, state, createdAt: Date.now() });
   const params = new URLSearchParams({
-    client_id: config.clientId,
+    client_id: clientId,
     response_type: "code",
     redirect_uri: ONEDRIVE_REDIRECT_URI,
     response_mode: "query",
+    prompt: "select_account",
     scope: SCOPES,
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
   });
   window.location.assign(`${AUTHORITY}/authorize?${params.toString()}`);
+}
+
+/**
+ * A URI registrada pode ter ou não a barra final, dependendo de como foi
+ * copiada do navegador. A troca do código aceita a variante alternativa, então
+ * um cadastro com barra a mais não derruba mais a conexão.
+ */
+function redirectCandidates() {
+  const base = ONEDRIVE_REDIRECT_URI;
+  const alternate = base.endsWith("/") ? base.slice(0, -1) : `${base}/`;
+  return [base, alternate];
+}
+
+function isRedirectMismatch(error: unknown) {
+  return /AADSTS50011|AADSTS500113|redirect_?uri|reply address/i.test(
+    error instanceof Error ? error.message : "",
+  );
 }
 
 async function requestToken(body: Record<string, string>) {
@@ -215,11 +315,12 @@ async function requestToken(body: Record<string, string>) {
     error?: string;
   };
   if (!response.ok || !payload.access_token) {
-    throw new Error(
-      payload.error_description ??
-        payload.error ??
-        "Não foi possível autenticar no OneDrive. Confira o client ID e a URI de redirecionamento.",
-    );
+    const raw = payload.error_description ?? payload.error ?? "";
+    const text = raw
+      ? authMessage(raw)
+      : "Não foi possível autenticar no OneDrive. Confira o client ID e a URI de redirecionamento.";
+    rememberError(text);
+    throw new Error(text);
   }
   const tokens: Tokens = {
     accessToken: payload.access_token,
@@ -235,7 +336,11 @@ async function requestToken(body: Record<string, string>) {
 export async function completeOneDriveAuth(search: URLSearchParams) {
   const error = search.get("error");
   if (error) {
-    setPhase("error", search.get("error_description") ?? "Autorização cancelada.");
+    const text = authMessage(
+      search.get("error_description") || (error === "access_denied" ? "access_denied" : error),
+    );
+    rememberError(text);
+    setPhase("error", text);
     return false;
   }
   const code = search.get("code");
@@ -243,28 +348,43 @@ export async function completeOneDriveAuth(search: URLSearchParams) {
   if (!code || !state) return false;
   const pending = readJson<{ verifier: string; state: string; createdAt: number }>(PKCE_KEY);
   if (!pending || pending.state !== state || Date.now() - pending.createdAt > 15 * 60_000) {
-    setPhase("error", "A autorização expirou. Conecte novamente.");
+    const text = "A autorização expirou. Conecte novamente.";
+    rememberError(text);
+    setPhase("error", text);
     return false;
   }
   try {
     busy = true;
     setPhase("syncing", "Concluindo conexão com o OneDrive…");
-    await requestToken({
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: ONEDRIVE_REDIRECT_URI,
-      code_verifier: pending.verifier,
-      scope: SCOPES,
-    });
+    let failure: unknown = null;
+    for (const redirectUri of redirectCandidates()) {
+      try {
+        await requestToken({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: pending.verifier,
+          scope: SCOPES,
+        });
+        failure = null;
+        break;
+      } catch (caught) {
+        failure = caught;
+        if (!isRedirectMismatch(caught)) break;
+      }
+    }
+    if (failure) throw failure;
     try {
       localStorage.removeItem(PKCE_KEY);
     } catch {
       /* ignora */
     }
+    rememberError(null);
     phase = config.file ? "ready" : "unlinked";
     message = "OneDrive conectado. Escolha a planilha que será a base sincronizada.";
     emit();
     ensurePolling();
+    void loadAccount();
     return true;
   } catch (caught) {
     fail(caught);
@@ -272,6 +392,48 @@ export async function completeOneDriveAuth(search: URLSearchParams) {
   } finally {
     busy = false;
     emit();
+  }
+}
+
+/** Nome da conta conectada, usado só para exibir e confirmar a conexão. */
+async function loadAccount() {
+  try {
+    const response = await graph("/me?$select=displayName,userPrincipalName,mail");
+    const me = (await response.json()) as {
+      displayName?: string;
+      userPrincipalName?: string;
+      mail?: string;
+    };
+    const account = me.displayName || me.mail || me.userPrincipalName || null;
+    if (account) {
+      config = { ...config, account };
+      persistConfig();
+      emit();
+    }
+  } catch {
+    /* exibição opcional */
+  }
+}
+
+/** Confirma a conexão consultando a conta; devolve o nome conectado. */
+export async function checkOneDriveConnection() {
+  requireConnection();
+  try {
+    const response = await graph("/me?$select=displayName,userPrincipalName,mail");
+    const me = (await response.json()) as {
+      displayName?: string;
+      userPrincipalName?: string;
+      mail?: string;
+    };
+    const account = me.displayName || me.mail || me.userPrincipalName || "conta Microsoft";
+    config = { ...config, account, lastError: null, lastErrorAt: null };
+    persistConfig();
+    emit();
+    return account;
+  } catch (caught) {
+    const text = caught instanceof Error ? authMessage(caught.message) : "Falha ao consultar a conta.";
+    rememberError(text);
+    throw new Error(text);
   }
 }
 
@@ -383,6 +545,7 @@ export async function resolveOneDriveLink(url: string): Promise<OneDriveFile> {
   try {
     const response = await graph(
       `/shares/u!${encoded}/driveItem?$select=id,name,webUrl,size,lastModifiedDateTime,file,parentReference,remoteItem`,
+      { headers: { Prefer: "redeemSharingLink" } },
     );
     item = (await response.json()) as GraphDriveItem;
   } catch (caught) {
@@ -405,19 +568,37 @@ export async function resolveOneDriveLink(url: string): Promise<OneDriveFile> {
     }
   }
 
-  if (!item?.id) throw linkError(failure);
+  if (!item?.id) {
+    const error = linkError(failure);
+    rememberError(error.message);
+    throw error;
+  }
 
   const file = toFile(item);
   const isWorkbook =
     /\.(xlsx|xlsm)$/i.test(file.name) || (item.file?.mimeType ?? "").includes("spreadsheet");
   if (!isWorkbook) {
-    throw new Error("O link aponta para um arquivo que não é planilha (.xlsx) do Gestão.");
+    const error = new Error("O link aponta para um arquivo que não é planilha (.xlsx) do Gestão.");
+    rememberError(error.message);
+    throw error;
   }
   return file;
 }
 
-function requireConnection() {
-  if (!config.clientId) {
+/**
+ * Link de download para o navegador. Em compartilhamento público, a própria
+ * página do OneDrive cria a sessão de convidado e entrega o arquivo — o app não
+ * lê esses bytes (a resposta não tem CORS), mas o usuário baixa em um clique e
+ * importa na tela de Backup.
+ */
+export function downloadUrlForLink(raw: string) {
+  const link = normalizeShareLink(raw);
+  const parsed = new URL(link);
+  parsed.searchParams.set("download", "1");
+  return parsed.href;
+}
+
+function requireConnection() {  if (!config.clientId) {
     throw new Error(
       "Conecte a conta Microsoft primeiro: os arquivos do OneDrive são privados e o app só abre o link com a sua conta.",
     );
@@ -428,8 +609,7 @@ function requireConnection() {
 }
 
 /** Aceita qualquer formato de link do OneDrive e devolve a URL canônica. */
-function normalizeShareLink(raw: string) {
-  const text = raw.trim();
+function normalizeShareLink(raw: string) {  const text = raw.trim();
   if (!text) throw new Error("Cole o link da planilha do OneDrive.");
   let parsed: URL;
   try {
@@ -483,7 +663,6 @@ function linkError(failure: unknown) {
   }
   return new Error(detail || base);
 }
-
 /* ------------------------------------------------------------ pull/push */
 
 async function fetchRemoteFile(file: OneDriveFile) {
@@ -592,6 +771,8 @@ export async function linkOneDriveFile(file: OneDriveFile) {
     knownRemoteModifiedAt: file.remoteModifiedAt,
     lastSyncAt: null,
     lastDirection: null,
+    lastError: null,
+    lastErrorAt: null,
   };
   persistConfig();
   try {
@@ -638,7 +819,15 @@ export function setAutoSync(enabled: boolean) {
 }
 
 export function disconnectOneDrive(removeTokens = true) {
-  config = { ...config, file: null, knownRemoteModifiedAt: null, lastDirection: null };
+  config = {
+    ...config,
+    file: null,
+    knownRemoteModifiedAt: null,
+    lastDirection: null,
+    lastError: null,
+    lastErrorAt: null,
+    ...(removeTokens ? { account: null } : {}),
+  };
   persistConfig();
   if (removeTokens) {
     saveTokens(null);

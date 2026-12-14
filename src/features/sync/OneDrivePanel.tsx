@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -33,8 +34,12 @@ import {
 } from "@/components/ui";
 import {
   ONEDRIVE_REDIRECT_URI,
+  checkOneDriveConnection,
+  clearOneDriveError,
   completeOneDriveAuth,
   disconnectOneDrive,
+  downloadUrlForLink,
+  isValidOneDriveClientId,
   linkOneDriveFile,
   pullNow,
   pushNow,
@@ -64,10 +69,12 @@ export function OneDrivePanel() {
   const [authBusy, setAuthBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   const handled = useRef(false);
 
   const linked = !!state.config.file;
   const configured = !!state.config.clientId;
+  const native = Capacitor.isNativePlatform();
 
   /* Retorno do OAuth: /backup?code=…&state=… */
   useEffect(() => {
@@ -117,11 +124,18 @@ export function OneDrivePanel() {
   }
 
   async function connect() {
-    if (!clientId.trim()) {
+    const id = clientId.trim();
+    if (!id) {
       setError("Informe o client ID do aplicativo registrado no Microsoft Entra ID.");
       return;
     }
-    setOneDriveClientId(clientId);
+    if (!isValidOneDriveClientId(id)) {
+      setError(
+        "O client ID está incompleto. Ele tem o formato 00000000-0000-0000-0000-000000000000 — copie de novo na visão geral do aplicativo no Entra.",
+      );
+      return;
+    }
+    setOneDriveClientId(id);
     setAuthBusy(true);
     try {
       await startOneDriveAuth();
@@ -149,6 +163,39 @@ export function OneDrivePanel() {
     toast.success("Planilha desvinculada. A carteira está vazia.");
   }
 
+  /**
+   * Caminho sem login: o navegador abre o link com ?download=1, o OneDrive cria
+   * a sessão de convidado e entrega o .xlsx. O app não pode ler esses bytes
+   * (CORS), mas o usuário importa o arquivo baixado no bloco abaixo.
+   */
+  function downloadSheet() {
+    setError(null);
+    try {
+      const url = downloadUrlForLink(shareUrl);
+      if (native) {
+        void navigator.clipboard
+          .writeText(url)
+          .then(() => toast.success("Link copiado. Abra no Chrome, baixe e importe a planilha abaixo."))
+          .catch(() => toast.error("Não foi possível copiar o link."));
+        return;
+      }
+      window.open(url, "_blank", "noopener,noreferrer");
+      setDownloaded(true);
+      toast.success("Download aberto. Importe a planilha abaixo para usar os dados.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Link inválido.");
+    }
+  }
+
+  async function testConnection() {
+    try {
+      const account = await checkOneDriveConnection();
+      toast.success(`Conectado como ${account}.`);
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "Falha ao consultar a conta.");
+    }
+  }
+
   return (
     <Card className="overflow-hidden">
       <div className="relative overflow-hidden bg-brand p-4 text-white sm:p-5">
@@ -172,6 +219,38 @@ export function OneDrivePanel() {
       </div>
 
       <div className="space-y-4 p-4 sm:p-5">
+        {state.lastError && state.lastError !== error && (
+          <div className="rounded-xl border border-danger/30 bg-danger/5 p-3">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-danger">
+              <TriangleAlert className="h-3.5 w-3.5" /> Último erro do OneDrive
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-danger/90">{state.lastError}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {!state.connected && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => void connect()}
+                  disabled={authBusy || !configured}
+                >
+                  <Cloud className="h-3.5 w-3.5" /> Tentar conectar
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  clearOneDriveError();
+                  setError(null);
+                }}
+                className="text-[10px] font-medium text-muted-foreground hover:text-foreground"
+              >
+                Limpar aviso
+              </button>
+            </div>
+          </div>
+        )}
+
         {!configured && (
           <div className="grid gap-3 lg:grid-cols-[1.2fr_1fr]">
             <div className="space-y-2.5">
@@ -188,6 +267,13 @@ export function OneDrivePanel() {
                   <Button
                     variant="outline"
                     onClick={() => {
+                      if (!isValidOneDriveClientId(clientId)) {
+                        setError(
+                          "O client ID está incompleto. Ele tem o formato 00000000-0000-0000-0000-000000000000.",
+                        );
+                        return;
+                      }
+                      setError(null);
                       setOneDriveClientId(clientId);
                       toast.success("Client ID salvo.");
                     }}
@@ -208,30 +294,49 @@ export function OneDrivePanel() {
                 <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Configuração única no Azure
               </p>
               <ol className="mt-1.5 list-inside list-decimal space-y-1">
-                <li>Registre um app em “Microsoft Entra ID → Registros de aplicativo”.</li>
                 <li>
-                  Em “Autenticação”, adicione uma plataforma <strong>Aplicativo de página única (SPA)</strong>{" "}
-                  com a URI de redirecionamento abaixo.
+                  Registre um app em{" "}
+                  <a
+                    href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    Microsoft Entra ID → Registros de aplicativo
+                  </a>
+                  .
+                </li>
+                <li>
+                  Em “Autenticação”, adicione a plataforma <strong>Aplicativo de página única (SPA)</strong> com{" "}
+                  <strong>as duas</strong> URIs abaixo (com e sem barra final).
                 </li>
                 <li>Em “Permissões da API”, adicione a permissão delegada <strong>Files.ReadWrite</strong>.</li>
-                <li>Cole o client ID acima e conecte com a conta que guarda a planilha.</li>
+                <li>Copie o “ID do aplicativo (cliente)” da visão geral, cole acima e conecte.</li>
               </ol>
-              <div className="mt-2 flex items-center gap-1.5 rounded-lg border bg-surface p-2">
-                <code className="min-w-0 flex-1 truncate text-[10px] text-foreground">{ONEDRIVE_REDIRECT_URI}</code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(ONEDRIVE_REDIRECT_URI)
-                      .then(() => toast.success("URI copiada."))
-                      .catch(() => toast.error("Não foi possível copiar."));
-                  }}
-                  className="shrink-0 text-muted-foreground hover:text-primary"
-                  aria-label="Copiar URI de redirecionamento"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </button>
+              <div className="mt-2 space-y-1.5">
+                {[ONEDRIVE_REDIRECT_URI, alternateRedirectUri(ONEDRIVE_REDIRECT_URI)].map((uri) => (
+                  <div key={uri} className="flex items-center gap-1.5 rounded-lg border bg-surface p-2">
+                    <code className="min-w-0 flex-1 truncate text-[10px] text-foreground">{uri}</code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(uri)
+                          .then(() => toast.success("URI copiada."))
+                          .catch(() => toast.error("Não foi possível copiar."));
+                      }}
+                      className="shrink-0 text-muted-foreground hover:text-primary"
+                      aria-label={`Copiar URI ${uri}`}
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
+              <p className="mt-2 text-[10px] leading-relaxed">
+                No aplicativo Android a URI é <code className="text-foreground">https://localhost/</code> — cadastre
+                essa também se for conectar por lá.
+              </p>
             </div>
           </div>
         )}
@@ -261,36 +366,96 @@ export function OneDrivePanel() {
           </div>
         )}
 
+        {configured && state.connected && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 p-3">
+            <div className="min-w-0 text-[11px]">
+              <p className="font-semibold text-foreground">
+                {state.config.account ? `Conectado como ${state.config.account}` : "Conta Microsoft conectada"}
+              </p>
+              <p className="truncate font-mono text-[10px] text-muted-foreground">{state.config.clientId}</p>
+            </div>
+            <div className="flex gap-1.5">
+              <Button size="sm" variant="outline" onClick={() => void testConnection()}>
+                <ShieldCheck className="h-3.5 w-3.5" /> Testar conexão
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  disconnectOneDrive(true);
+                  toast.success("Conta do OneDrive desconectada.");
+                }}
+              >
+                Trocar conta
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setOneDriveClientId("");
+                  setClientId("");
+                }}
+              >
+                Alterar ID
+              </Button>
+            </div>
+          </div>
+        )}
+
         {!state.connected && !linked && (
           <section className="flex flex-col gap-2 rounded-xl border p-3">
             <h3 className="flex items-center gap-1.5 text-xs font-bold">
-              <Link2 className="h-3.5 w-3.5 text-primary" /> Adicionar por link
+              <Link2 className="h-3.5 w-3.5 text-primary" /> Link da planilha
             </h3>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Links do OneDrive (1drv.ms, onedrive.live.com, SharePoint) apontam para arquivos
-              privados: o app abre o link com a mesma conta Microsoft que tem acesso à planilha. Por
-              isso a conexão vem antes — depois é só colar o link.
+              Cole o link de <strong>Compartilhar → Copiar link</strong>. Sincronizar direto exige a conta
+              Microsoft; sem conectar,{" "}
+              {native
+                ? "copie o link, baixe no navegador do celular e importe abaixo."
+                : "o app baixa o arquivo no navegador para importar abaixo."}
             </p>
-            <Input
-              disabled
-              placeholder="https://1drv.ms/x/…"
-              className="h-9 text-xs"
-              aria-label="Link do OneDrive (conecte a conta para usar)"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9"
-              onClick={() => void connect()}
-              disabled={authBusy || !configured}
-            >
-              {authBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
-              Conectar conta Microsoft
-            </Button>
+            <div className="flex flex-col gap-1.5 sm:flex-row">
+              <Input
+                value={shareUrl}
+                onChange={(event) => {
+                  setShareUrl(event.target.value);
+                  setDownloaded(false);
+                }}
+                placeholder="https://1drv.ms/x/…"
+                className="h-9 text-xs"
+                aria-label="Link do OneDrive"
+              />
+              <Button
+                size="sm"
+                className="h-9 shrink-0"
+                onClick={downloadSheet}
+                disabled={!shareUrl.trim()}
+              >
+                {native ? <Copy className="h-3.5 w-3.5" /> : <ArrowDownToLine className="h-3.5 w-3.5" />}
+                {native ? "Copiar link" : "Baixar planilha"}
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8"
+                onClick={() => void connect()}
+                disabled={authBusy || !configured}
+              >
+                {authBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
+                {configured ? "Conectar e sincronizar" : "Conectar conta Microsoft"}
+              </Button>
+              {downloaded && (
+                <p className="text-[10px] font-medium leading-relaxed text-success">
+                  Download aberto. Use <strong>Importar planilha Excel</strong> abaixo para carregar os dados.
+                </p>
+              )}
+            </div>
             {!configured && (
               <p className="text-[10px] leading-relaxed text-muted-foreground">
-                Falta o client ID do aplicativo acima. É um cadastro único no Microsoft Entra ID —
-                depois disso os links funcionam direto.
+                O botão de sincronizar precisa do client ID do app no Entra (configuração única, acima). O
+                download funciona sem isso.
               </p>
             )}
           </section>
@@ -593,4 +758,9 @@ function StatusChip({ linked, state }: { linked: boolean; state: ReturnType<type
       {label}
     </span>
   );
+}
+
+/** A URI registrada pode ter sido copiada com ou sem barra final. */
+function alternateRedirectUri(uri: string) {
+  return uri.endsWith("/") ? uri.slice(0, -1) : `${uri}/`;
 }

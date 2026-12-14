@@ -72,12 +72,16 @@ A planilha vinculada passa a ser a base compartilhada: o app envia cada alteraç
 Como o app é uma SPA sem servidor, a autenticação usa OAuth 2.0 com PKCE público e Microsoft Graph. É necessário um registro de aplicativo no Microsoft Entra ID:
 
 1. **Microsoft Entra ID → Registros de aplicativo → Novo registro** (contas pessoais e corporativas).
-2. **Autenticação → Adicionar plataforma → Aplicativo de página única (SPA)** com a URI exata da página do app (sem `#`):
-   `http://localhost:5173/` em desenvolvimento e `https://wescleyas.github.io/gestao/` no site publicado.
+2. **Autenticação → Adicionar plataforma → Aplicativo de página única (SPA)** com a URI exata da página do app (sem `#`), cadastrando as duas formas — com e sem barra final:
+   `http://localhost:5173/` e `http://localhost:5173` em desenvolvimento; `https://wescleyas.github.io/gestao/` e `https://wescleyas.github.io/gestao` no site; `https://localhost/` e `https://localhost` no APK.
 3. **Permissões da API → Microsoft Graph → Permissões delegadas → `Files.ReadWrite`** e conceda consentimento.
 4. Copie o **ID do aplicativo (cliente)** e cole no campo da tela de Nuvem. Clique em **Conectar OneDrive**, autorize, e escolha a planilha pela busca ou por um link compartilhado (`1drv.ms`, `onedrive.live.com`, SharePoint).
 
 Sobre links compartilhados: o arquivo do OneDrive é privado, então o link só abre para uma conta Microsoft autorizada. O app resolve o link pelo Graph (`/shares`) e usa o drive de origem do item — por isso links pessoais, de pasta compartilhada e do SharePoint funcionam depois de conectar. Link sem acesso para a conta conectada (ou expirado) é recusado com a mensagem correspondente; nesse caso peça um link de “Qualquer pessoa com o link” ou conecte a conta dona do arquivo.
+
+Sem conectar a conta Microsoft, o link ainda serve para **baixar** a planilha: o app abre o link com `?download=1`, o OneDrive entrega o `.xlsx` no navegador (a resposta não tem CORS, então o app não lê os bytes sozinho) e o arquivo é carregado em **Importar planilha Excel**. No APK o botão copia esse link de download para abrir no navegador do celular.
+
+Erros de conexão são exibidos com o código AADSTS traduzido para a ação que resolve: URI de redirecionamento fora do registro (AADSTS50011/500113), aplicativo cadastrado como “Web” em vez de SPA (AADSTS9002326), client ID incorreto (AADSTS700016) ou falta de consentimento (AADSTS65001). O último erro fica gravado no painel até ser limpo, em vez de sumir na navegação.
 
 Observações técnicas:
 
