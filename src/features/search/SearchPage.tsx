@@ -198,8 +198,10 @@ export function SearchPage() {
                     .map((part) => part[0])
                     .join("")}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate font-display text-lg font-bold">{selected.name}</h2>
+                <div className="min-w-0 flex-1 basis-48">
+                  <h2 className="break-words font-display text-base font-bold leading-tight sm:text-lg">
+                    {selected.name}
+                  </h2>
                   <p className="text-[11px] text-muted-foreground">
                     {selected.tab} · {selected.due_day ? `vencimento dia ${selected.due_day}` : "sem vencimento"} · desde{" "}
                     {formatDateBR(selected.created_at)}

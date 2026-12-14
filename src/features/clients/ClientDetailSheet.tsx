@@ -63,7 +63,7 @@ export function ClientDetailSheet({
               .toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-lg font-bold">{client.name}</p>
+            <p className="break-words font-display text-lg font-bold leading-tight">{client.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <Badge tone={client.due_day ? "success" : "neutral"}>
                 {client.due_day ? "Ativo" : "Inativo"}

@@ -2,8 +2,6 @@ import { useMemo, useState } from "react";
 import {
   Check,
   CircleAlert,
-  ClipboardList,
-  Pencil,
   Plus,
   Server,
   Star,
@@ -15,7 +13,6 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   Input,
@@ -23,11 +20,10 @@ import {
   InputSelect,
   Textarea,
   Badge,
-  Popover,
 } from "@/components/ui";
 import type { AppRowDraft, Client } from "@/lib/types";
 import { CLIENT_TABS, clientAppRows, ensurePrincipal, reconcileClientApps, serverOptions } from "@/lib/derive";
-import { addCatalogItem, removeCatalogItem, saveClient, useDatabase } from "@/lib/store";
+import { saveClient, useDatabase } from "@/lib/store";
 import { parseMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -68,9 +64,9 @@ export function ClientDialog({
     const list: string[] = [];
     const name = form.name.trim().toLowerCase();
     if (name && db.clients.some((row) => row.tab === form.tab && row.name.toLowerCase() === name && row.id !== client?.id))
-      list.push("Já existe um cliente com esse nome nesta carteira.");
+      list.push("JÃ¡ existe um cliente com esse nome nesta carteira.");
     if (!form.due_day) list.push("Sem dia de vencimento o cliente fica marcado como inativo.");
-    if (!form.value.trim()) list.push("Informe a mensalidade para os relatórios ficarem completos.");
+    if (!form.value.trim()) list.push("Informe a mensalidade para os relatÃ³rios ficarem completos.");
     if (![form.server1, form.server2, form.server3, form.server4].some(Boolean))
       list.push("Nenhum servidor vinculado.");
     return list;
@@ -84,7 +80,7 @@ export function ClientDialog({
     if (day != null && (!Number.isInteger(day) || day < 1 || day > 31))
       return setError("O dia de vencimento deve estar entre 1 e 31.");
     const value = form.value.trim() ? parseMoney(form.value) : 0;
-    if (value === null) return setError("Informe um valor de mensalidade válido.");
+    if (value === null) return setError("Informe um valor de mensalidade vÃ¡lido.");
     saveClient(
       {
         ...(client ? { id: client.id } : {}),
@@ -119,13 +115,13 @@ export function ClientDialog({
             {client ? "Editar cliente" : "Novo cliente"}
           </DialogTitle>
           <p className="text-xs text-muted-foreground">
-            Dados cadastrais, servidores e aplicativos com códigos de acesso.
+            Dados cadastrais, servidores e aplicativos com cÃ³digos de acesso.
           </p>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-4">
-          <div className="grid gap-2.5 sm:grid-cols-[1fr_9rem]">
-            <div className="space-y-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2.5 sm:grid-cols-[1fr_9rem]">
+            <div className="min-w-0 space-y-1">
               <Label htmlFor="client-name">Nome</Label>
               <Input
                 id="client-name"
@@ -136,7 +132,7 @@ export function ClientDialog({
                 placeholder="Nome completo do cliente"
               />
             </div>
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <Label htmlFor="client-tab">Carteira</Label>
               <InputSelect id="client-tab" value={form.tab} onChange={set("tab")}>
                 {CLIENT_TABS.map((tab) => (
@@ -148,7 +144,7 @@ export function ClientDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-[3.75rem_minmax(0,1fr)_5.75rem] gap-2">
             <div className="space-y-1">
               <Label htmlFor="client-day">Dia</Label>
               <Input
@@ -158,10 +154,11 @@ export function ClientDialog({
                 max={31}
                 value={form.due_day}
                 onChange={set("due_day")}
-                placeholder="—"
+                placeholder="â€”"
+                className="px-2 text-center"
               />
             </div>
-            <div className="col-span-1 space-y-1 sm:col-span-2">
+            <div className="min-w-0 space-y-1">
               <Label htmlFor="client-value">Mensalidade (R$)</Label>
               <Input
                 id="client-value"
@@ -172,7 +169,7 @@ export function ClientDialog({
               />
             </div>
             <div className="space-y-1">
-              <Label>Situação</Label>
+              <Label>SituaÃ§Ã£o</Label>
               <div className="flex h-10 items-center">
                 <Badge tone={form.due_day ? "success" : "neutral"}>
                   {form.due_day ? "Ativo" : "Inativo"}
@@ -182,12 +179,9 @@ export function ClientDialog({
           </div>
 
           <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <Label className="flex items-center gap-1.5">
-                <Server className="h-3.5 w-3.5" /> Servidores
-              </Label>
-              <CatalogPopover kind="servers" label="Servidores" />
-            </div>
+            <Label className="flex items-center gap-1.5">
+              <Server className="h-3.5 w-3.5" /> Servidores
+            </Label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(["server1", "server2", "server3", "server4"] as const).map((key, index) => {
                 const others = (["server1", "server2", "server3", "server4"] as const)
@@ -205,7 +199,7 @@ export function ClientDialog({
                       onChange={set(key)}
                       className="w-full"
                     >
-                      <option value="">—</option>
+                      <option value="">â€”</option>
                       {form[key] && !options.includes(form[key]) && <option value={form[key]}>{form[key]}</option>}
                       {options.map((name) => (
                         <option key={name} value={name}>
@@ -220,23 +214,20 @@ export function ClientDialog({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="client-notes">Observação</Label>
+            <Label htmlFor="client-notes">ObservaÃ§Ã£o</Label>
             <Textarea
               id="client-notes"
               rows={2}
               maxLength={500}
               value={form.notes}
               onChange={set("notes")}
-              placeholder="Combinações, preferências de contato…"
+              placeholder="CombinaÃ§Ãµes, preferÃªncias de contatoâ€¦"
             />
           </div>
 
           <section className="space-y-2 rounded-xl border bg-muted/20 p-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <h3 className="font-display text-sm font-bold">Apps e códigos</h3>
-                <CatalogPopover kind="apps" label="Aplicativos" />
-              </div>
+              <h3 className="font-display text-sm font-bold">Apps e cÃ³digos</h3>
               <Button
                 type="button"
                 variant="outline"
@@ -310,25 +301,25 @@ export function ClientDialog({
                       </Button>
                     </div>
                     <div className="mt-1.5 grid gap-1.5 pl-8 sm:grid-cols-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-8 shrink-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <span className="w-12 shrink-0 text-left text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                           MAC
                         </span>
                         <Input
                           aria-label="MAC"
-                          className="h-8 font-mono text-xs"
+                          className="h-8 min-w-0 flex-1 font-mono text-xs"
                           placeholder="00:00:00:00:00:00"
                           value={row.mac ?? ""}
                           onChange={(event) => updateRow(index, { mac: event.target.value })}
                         />
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-8 shrink-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <span className="w-12 shrink-0 text-left text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                           Chave
                         </span>
                         <Input
                           aria-label="Chave"
-                          className="h-8 font-mono text-xs"
+                          className="h-8 min-w-0 flex-1 font-mono text-xs"
                           placeholder="Chave de acesso"
                           value={row.app_key ?? ""}
                           onChange={(event) => updateRow(index, { app_key: event.target.value })}
@@ -360,88 +351,16 @@ export function ClientDialog({
             </p>
           )}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit">
+            <Button type="submit" className="flex-1">
               <Check className="h-4 w-4" /> Salvar cliente
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function CatalogPopover({ kind, label }: { kind: "apps" | "servers"; label: string }) {
-  const db = useDatabase();
-  const [name, setName] = useState("");
-  const [open, setOpen] = useState(false);
-  const items = db[kind];
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      trigger={
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary hover:underline"
-        >
-          <ClipboardList className="h-3 w-3" /> Gerenciar
-        </button>
-      }
-    >
-      <div className="space-y-2">
-        <p className="text-[11px] font-semibold">{label}</p>
-        <div className="flex gap-1.5">
-          <Input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Novo item"
-            className="h-8 text-xs"
-            maxLength={60}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              if (addCatalogItem(kind, name)) setName("");
-              else toast.error("Informe um nome diferente dos existentes.");
-            }}
-          />
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            onClick={() => {
-              if (addCatalogItem(kind, name)) setName("");
-              else toast.error("Informe um nome diferente dos existentes.");
-            }}
-            aria-label="Adicionar"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-        <ul className="max-h-40 space-y-0.5 overflow-y-auto">
-          {items.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs hover:bg-muted">
-              <span className="truncate">{item.name}</span>
-              <button
-                type="button"
-                onClick={() => removeCatalogItem(kind, item.id)}
-                className="shrink-0 text-danger/80 hover:text-danger"
-                aria-label={`Excluir ${item.name}`}
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="text-[10px] text-muted-foreground">
-          <Pencil className="mr-1 inline h-2.5 w-2.5" />
-          Alterações aqui refletem nos próximos cadastros.
-        </p>
-      </div>
-    </Popover>
   );
 }
