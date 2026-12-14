@@ -320,10 +320,10 @@ export function SettingsPage() {
       </div>
 
       <Card className={cn("p-4 text-[11px] leading-relaxed text-muted-foreground")}>
-        <strong className="text-foreground">Gestão 2.0</strong> — painel de clientes, mensalidades e relatórios
-        reconstruído a partir do sistema original, com navegação em sidebar, busca global, relatórios em PDF,
-        importação/exportação Excel e persistência local. Sempre gere um backup antes de trocar de navegador ou
-        limpar os dados do site.
+        <strong className="text-foreground">Gestão {APP_VERSION}</strong> — painel de clientes, mensalidades e
+        relatórios, com navegação em sidebar, busca global, relatórios em PDF, importação/exportação Excel,
+        sincronização com planilha do OneDrive e persistência local. Sempre gere um backup antes de trocar de
+        navegador ou limpar os dados do site.
       </Card>
     </div>
   );
