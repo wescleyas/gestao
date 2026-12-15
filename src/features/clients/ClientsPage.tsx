@@ -327,24 +327,19 @@ export function ClientsPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <span>
-            {filtered.length} de {tabClients.length} clientes
-            {selected.size > 0 && ` · ${selected.size} selecionado${selected.size === 1 ? "" : "s"}`}
-          </span>
-          <div className="flex items-center gap-1">
-            {selected.size > 0 && (
-              <Button
-                variant="danger"
-                size="sm"
-                className="h-7 text-[11px]"
-                onClick={() => remove(db.clients.filter((client) => selected.has(client.id)))}
-              >
-                <Trash2 className="h-3 w-3" /> Excluir ({selected.size})
-              </Button>
-            )}
+        {selected.size > 0 && (
+          <div className="flex items-center justify-end gap-2 border-b bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
+            <span>{selected.size} selecionado{selected.size === 1 ? "" : "s"}</span>
+            <Button
+              variant="danger"
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => remove(db.clients.filter((client) => selected.has(client.id)))}
+            >
+              <Trash2 className="h-3 w-3" /> Excluir ({selected.size})
+            </Button>
           </div>
-        </div>
+        )}
 
         <ul className="divide-y divide-border/60 md:hidden">
           {filtered.map((client) => {
@@ -399,9 +394,6 @@ export function ClientsPage() {
                   </button>
                   <span className="shrink-0 text-right">
                     <span className="block text-sm font-bold tabular-nums">{brl(client.value)}</span>
-                    <Badge tone={client.due_day ? "success" : "neutral"} className="mt-1">
-                      {client.due_day ? "ativo" : "inativo"}
-                    </Badge>
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-end gap-1 border-t border-border/50 pt-1.5">
@@ -434,15 +426,14 @@ export function ClientsPage() {
         </ul>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="data-table pairs w-full min-w-[46rem] table-fixed text-sm">
+          <table className="data-table pairs w-full min-w-[42rem] table-fixed text-sm">
             <colgroup>
               <col className="w-11" />
-              <col className="w-[25%]" />
-              <col className="w-[6%]" />
-              <col className="w-[16%]" />
-              <col className="w-[18%]" />
-              <col className="w-[13%]" />
-              <col className="w-[10%]" />
+              <col className="w-[27%]" />
+              <col className="w-[7%]" />
+              <col className="w-[22%]" />
+              <col className="w-[17%]" />
+              <col className="w-[14%]" />
               <col className="w-12" />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
@@ -466,10 +457,9 @@ export function ClientsPage() {
                     Dia {sortIcon("due_day")}
                   </button>
                 </th>
-                <th className="text-left">Servidores</th>
                 <th className="text-left">Aplicativo</th>
+                <th className="text-left">Servidor</th>
                 <th className="text-right">Valor</th>
-                <th className="text-center">Situação</th>
                 <th className="text-right">
                   <span className="sr-only">Ações rápidas</span>
                 </th>
@@ -528,15 +518,6 @@ export function ClientsPage() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {servers.length ? (
-                          servers.map((item) => <ServerChip key={item} name={item} />)
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </div>
-                    </td>
                     <td className="min-w-0">
                       {client.app ? (
                         <button
@@ -550,12 +531,16 @@ export function ClientsPage() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
-                    <td className="text-center">
-                      <Badge tone={client.due_day ? "success" : "neutral"}>
-                        {client.due_day ? "Ativo" : "Inativo"}
-                      </Badge>
+                    <td>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {servers.length ? (
+                          servers.map((item) => <ServerChip key={item} name={item} />)
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </div>
                     </td>
+                    <td className="text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
                     <td>
                       <div className="flex items-center justify-end">
                         <DropdownMenu>

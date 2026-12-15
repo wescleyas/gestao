@@ -403,6 +403,28 @@ header.app-topbar {
   }
 }
 
+/*
+ * Tabela de atrasos no celular: fonte menor e respiro curto para as cinco
+ * colunas caberem em 100% da largura.
+ */
+@media (max-width: 640px) {
+  .data-table.compact {
+    font-size: 11px;
+  }
+  .data-table.compact th,
+  .data-table.compact td {
+    padding-inline: 0.2rem;
+  }
+  .data-table.compact th:first-child,
+  .data-table.compact td:first-child {
+    padding-inline-start: 0.5rem;
+  }
+  .data-table.compact th:last-child,
+  .data-table.compact td:last-child {
+    padding-inline-end: 0.5rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

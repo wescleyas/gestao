@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import {
   ArrowRight,
@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { Badge, Button, Card, InputSelect, PageHeader } from "@/components/ui";
 import { ResellerDialog } from "@/features/reports/ResellerDialog";
+import { PaymentDialog } from "@/features/payments/PaymentDialog";
 import { useDatabase } from "@/lib/store";
 import { CLIENT_TABS, dueDate, indexMonth, paymentInsights } from "@/lib/derive";
 import { brl, currentMonth, daysUntilDue, monthLabel, monthShort, shiftMonth, todayISO, toneClasses } from "@/lib/format";
@@ -53,6 +54,23 @@ export function ReportsPage() {
   const from = params.get("from") ?? month;
   const [band, setBand] = useState<OverdueBand>("all");
   const [reseller, setReseller] = useState(false);
+  const [paying, setPaying] = useState<Client | null>(null);
+  const payScroll = useRef(0);
+
+  /** Abre o pagamento sobre o relatório e guarda onde a tela estava. */
+  function openPayment(client: Client) {
+    payScroll.current = window.scrollY;
+    setPaying(client);
+  }
+
+  /** Fecha o pagamento e devolve a tela ao mesmo ponto do relatório. */
+  function closePayment() {
+    setPaying(null);
+    const target = payScroll.current;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => window.scrollTo({ top: target, left: 0, behavior: "auto" }));
+    });
+  }
 
   const report = useMemo(
     () => paymentInsights(db.clients, db.payments, month, tab, from),
@@ -65,6 +83,7 @@ export function ReportsPage() {
     .sort((a, b) => b.days - a.days);
 
   const status = useMemo(() => indexMonth(db.payments, month), [db.payments, month]);
+  const accounts = db.accounts.map((account) => account.name);
 
   const setParam = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -282,7 +301,7 @@ export function ReportsPage() {
               {report.overdueCount} clientes · {brl(report.overdue)} em {monthLabel(month)}
             </p>
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex w-full flex-nowrap items-center gap-1 overflow-x-auto sm:w-auto sm:justify-end">
             {(
               [
                 ["all", "Todos"],
@@ -296,7 +315,7 @@ export function ReportsPage() {
                 key={key}
                 onClick={() => setBand(key)}
                 className={cn(
-                  "rounded-md px-2 py-1 text-[10px] font-semibold transition-colors",
+                  "shrink-0 rounded-md px-1.5 py-1 text-[10px] font-semibold transition-colors",
                   band === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -310,40 +329,48 @@ export function ReportsPage() {
           <p className="p-6 text-center text-xs text-muted-foreground">Nenhum cliente em atraso neste recorte.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="data-table w-full min-w-[38rem] text-xs">
-              <thead className="bg-muted/60 text-[10px] uppercase tracking-wider">
+            <table className="data-table compact w-full table-fixed text-[11px] sm:text-xs">
+              <colgroup>
+                <col className="w-[39%]" />
+                <col className="w-[18%]" />
+                <col className="w-[12%]" />
+                <col className="w-[18%]" />
+                <col className="w-[13%]" />
+              </colgroup>
+              <thead className="bg-muted/60 text-[9px] uppercase tracking-wider sm:text-[10px]">
                 <tr>
-                  <th className="px-3 py-2 text-left">Cliente</th>
-                  <th className="px-2 py-2 text-center">Carteira</th>
-                  <th className="px-2 py-2 text-center">Vencimento</th>
-                  <th className="px-2 py-2 text-center">Atraso</th>
-                  <th className="px-2 py-2 text-right">Valor</th>
-                  <th className="px-3 py-2 text-right">Ação</th>
+                  <th className="px-2 py-1.5 text-left sm:px-3">Cliente</th>
+                  <th className="px-1 py-1.5 text-center">Carteira</th>
+                  <th className="px-1 py-1.5 text-center">Data</th>
+                  <th className="px-1 py-1.5 text-right">Valor</th>
+                  <th className="px-2 py-1.5 text-right sm:px-3">Ação</th>
                 </tr>
               </thead>
               <tbody>
-                {overdue.map(({ client, days }) => (
+                {overdue.map(({ client }) => (
                   <tr key={client.id}>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <span className={cn("grid h-7 w-7 place-items-center rounded-lg border text-[10px] font-bold", toneClasses(client.name))}>
+                    <td className="min-w-0 px-2 py-1.5 sm:px-3">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className={cn("hidden h-6 w-6 shrink-0 place-items-center rounded-md border text-[9px] font-bold sm:grid", toneClasses(client.name))}>
                           {client.name.slice(0, 1)}
                         </span>
                         <span className="truncate font-medium">{client.name}</span>
                       </div>
                     </td>
-                    <td className="px-2 py-2 text-center text-muted-foreground">{client.tab}</td>
-                    <td className="px-2 py-2 text-center tabular-nums">{dueDate(client, month)?.slice(8)}/{month.slice(5)}</td>
-                    <td className="px-2 py-2 text-center">
-                      <Badge tone={days > 15 ? "danger" : "warning"}>{days}d</Badge>
-                    </td>
-                    <td className="px-2 py-2 text-right font-semibold tabular-nums">{brl(client.value)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <Link to={`/pagamentos?tab=${encodeURIComponent(client.tab)}&month=${month}&focus=${client.id}`}>
-                        <Button size="sm" variant="outline" className="h-7 text-[10px]">
-                          Receber <ArrowRight className="h-3 w-3" />
-                        </Button>
-                      </Link>
+                    <td className="truncate px-1 py-1.5 text-center text-muted-foreground">{client.tab}</td>
+                    <td className="px-1 py-1.5 text-center tabular-nums">{dueDate(client, month)?.slice(8)}/{month.slice(5)}</td>
+                    <td className="px-1 py-1.5 text-right font-semibold tabular-nums">{brl(client.value)}</td>
+                    <td className="px-2 py-1.5 text-right sm:px-3">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-1 text-[10px] sm:px-1.5"
+                        aria-label={`Receber de ${client.name}`}
+                        onClick={() => openPayment(client)}
+                      >
+                        <span className="hidden sm:inline">Receber</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -407,6 +434,16 @@ export function ReportsPage() {
       </div>
 
       <ResellerDialog open={reseller} onOpenChange={setReseller} month={month} />
+
+      {paying && (
+        <PaymentDialog
+          client={paying}
+          month={month}
+          payment={status.byClient.get(paying.id)}
+          accounts={accounts}
+          onClose={closePayment}
+        />
+      )}
     </div>
   );
 }
