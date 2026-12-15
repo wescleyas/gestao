@@ -171,8 +171,14 @@ export function PaymentsPage() {
     returnToOrigin(nav, from);
   };
 
-  const sortIcon = (key: string) =>
-    sort !== key ? <ArrowUpDown className="h-3 w-3 opacity-45" /> : dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+  const sortIcon = (key: string, iconClass = "h-3 w-3") =>
+    sort !== key ? (
+      <ArrowUpDown className={cn(iconClass, "opacity-45")} />
+    ) : dir === "asc" ? (
+      <ArrowUp className={iconClass} />
+    ) : (
+      <ArrowDown className={iconClass} />
+    );
 
   const clientHistory = selectedClient
     ? db.payments.filter((payment) => payment.client_id === selectedClient.id)
@@ -354,7 +360,7 @@ export function PaymentsPage() {
             <colgroup>
               <col className="w-7" />
               <col />
-              <col className="w-7" />
+              <col className="w-9" />
               <col className="w-[3.75rem]" />
               <col className="w-[5.75rem]" />
             </colgroup>
@@ -370,8 +376,26 @@ export function PaymentsPage() {
                     }
                   />
                 </th>
-                <th className="text-left">Cliente</th>
-                <th className="text-center">Dia</th>
+                <th className="text-left" aria-sort={sort === "name" ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+                  <button
+                    type="button"
+                    onClick={() => sortBy("name")}
+                    className="inline-flex w-full items-center gap-0.5 text-left uppercase hover:text-foreground"
+                    title="Ordenar por cliente"
+                  >
+                    Cliente {sortIcon("name", "h-2.5 w-2.5")}
+                  </button>
+                </th>
+                <th className="text-center" aria-sort={sort === "due_day" ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+                  <button
+                    type="button"
+                    onClick={() => sortBy("due_day")}
+                    className="inline-flex w-full items-center justify-center gap-0.5 uppercase hover:text-foreground"
+                    title="Ordenar por dia"
+                  >
+                    Dia {sortIcon("due_day", "h-2.5 w-2.5")}
+                  </button>
+                </th>
                 <th className="text-right">Valor</th>
                 <th className="text-right">Situação</th>
               </tr>

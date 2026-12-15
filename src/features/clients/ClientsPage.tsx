@@ -132,13 +132,13 @@ export function ClientsPage() {
 
   const toggleSort = (key: SortKey) => toggleClientSort(tab, key);
 
-  const sortIcon = (key: SortKey) =>
+  const sortIcon = (key: SortKey, iconClass = "h-3 w-3") =>
     sort.key !== key ? (
-      <ArrowUpDown className="h-3 w-3 opacity-45" />
+      <ArrowUpDown className={cn(iconClass, "opacity-45")} />
     ) : sort.dir === "asc" ? (
-      <ArrowUp className="h-3 w-3" />
+      <ArrowUp className={iconClass} />
     ) : (
-      <ArrowDown className="h-3 w-3" />
+      <ArrowDown className={iconClass} />
     );
 
   function remove(list: Client[]) {
@@ -234,16 +234,16 @@ export function ClientsPage() {
         <div className="flex flex-col gap-2 border-b p-3">
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(event) => updateClientFilters(tab, { query: event.target.value })}
                 placeholder="Buscar por nome, app, MAC, chave ou servidor…"
-                className="h-9 pl-9"
+                className="h-7 pl-8 text-xs"
                 aria-label="Buscar clientes"
               />
             </div>
-            <div className="flex shrink-0 rounded-lg border bg-surface p-0.5">
+            <div className="flex h-7 shrink-0 items-stretch rounded-lg border bg-surface p-0.5">
               {(
                 [
                   ["all", "Todos"],
@@ -255,7 +255,7 @@ export function ClientsPage() {
                   key={key}
                   onClick={() => updateClientFilters(tab, { status: key })}
                   className={cn(
-                    "status-toggle rounded-md px-1.5 py-1 font-semibold transition-colors",
+                    "status-toggle flex items-center rounded-md px-1.5 font-semibold transition-colors",
                     status === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -269,10 +269,10 @@ export function ClientsPage() {
             <Popover
               align="end"
               trigger={
-                <Button variant="outline" size="sm" className="h-9 gap-1.5 px-2.5">
-                  <Filter className="h-3.5 w-3.5" />
+                <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2">
+                  <Filter className="h-3 w-3" />
                   Apps
-                  {apps.length > 0 && <Badge tone="primary">{apps.length}</Badge>}
+                  {apps.length > 0 && <Badge tone="primary" className="px-1.5 py-0 text-[10px] leading-4">{apps.length}</Badge>}
                   <ChevronDown className="h-3 w-3 opacity-60" />
                 </Button>
               }
@@ -305,7 +305,7 @@ export function ClientsPage() {
 
             <InputSelect
               aria-label="Filtrar por servidor"
-              className="h-9 w-32 text-xs"
+              className="h-7 w-32 text-xs"
               value={server}
               onChange={(event) => updateClientFilters(tab, { server: event.target.value })}
             >
@@ -318,7 +318,7 @@ export function ClientsPage() {
             </InputSelect>
 
             {filtersActive && (
-              <Button variant="ghost" size="sm" className="ml-auto h-9" onClick={clearFilters}>
+              <Button variant="ghost" size="sm" className="ml-auto h-7" onClick={clearFilters}>
                 <RotateCcw className="h-3.5 w-3.5" /> Limpar
               </Button>
             )}
@@ -344,7 +344,7 @@ export function ClientsPage() {
             <colgroup>
               <col className="w-7" />
               <col />
-              <col className="w-7" />
+              <col className="w-9" />
               <col className="w-[4.25rem]" />
               <col className="w-[3.5rem]" />
               <col className="w-10" />
@@ -360,8 +360,26 @@ export function ClientsPage() {
                     }
                   />
                 </th>
-                <th className="text-left">Cliente</th>
-                <th className="text-center">Dia</th>
+                <th className="text-left" aria-sort={sort.key === "name" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("name")}
+                    className="inline-flex w-full items-center gap-0.5 py-2 text-left uppercase hover:text-foreground"
+                    title="Ordenar por cliente"
+                  >
+                    Cliente {sortIcon("name", "h-2.5 w-2.5")}
+                  </button>
+                </th>
+                <th className="text-center" aria-sort={sort.key === "due_day" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("due_day")}
+                    className="inline-flex w-full items-center justify-center gap-0.5 py-2 uppercase hover:text-foreground"
+                    title="Ordenar por dia"
+                  >
+                    Dia {sortIcon("due_day", "h-2.5 w-2.5")}
+                  </button>
+                </th>
                 <th className="text-left">Apps</th>
                 <th className="text-right">Valor</th>
                 <th className="text-right">
