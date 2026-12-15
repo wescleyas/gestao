@@ -345,7 +345,7 @@ export function ClientsPage() {
               <col className="w-7" />
               <col />
               <col className="w-9" />
-              <col className="w-[4.25rem]" />
+              <col className="w-[5.625rem]" />
               <col className="w-[3.5rem]" />
               <col className="w-10" />
             </colgroup>
@@ -424,7 +424,7 @@ export function ClientsPage() {
                   <td className="min-w-0">
                     <button
                       onClick={() => setDetail(client)}
-                      className="block w-full truncate text-left font-medium"
+                      className="cell-app block w-full truncate text-left font-medium"
                       title={client.app ?? ""}
                     >
                       {client.app ?? "—"}

@@ -327,12 +327,12 @@ export function PaymentsPage() {
                   if (shortcut) setParam({ shortcut: null, date: null });
                 }}
                 className={cn(
-                  "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+                  "status-toggle flex items-center rounded-md px-1.5 py-1 font-semibold transition-colors",
                   status === key && !shortcut ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}
-                <span className="ml-1 text-[10px] opacity-70">{count ?? 0}</span>
+                <span className="ml-1 text-[9px] tabular-nums opacity-70">{count ?? 0}</span>
               </button>
             ))}
           </div>

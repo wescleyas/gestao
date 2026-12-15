@@ -10,7 +10,6 @@ import {
   FileText,
   Landmark,
   ListOrdered,
-  TrendingDown,
   TrendingUp,
   TriangleAlert,
   Users,
@@ -22,7 +21,7 @@ import { ResellerDialog } from "@/features/reports/ResellerDialog";
 import { PaymentDialog } from "@/features/payments/PaymentDialog";
 import { useDatabase } from "@/lib/store";
 import { CLIENT_TABS, dueDate, indexMonth, paymentInsights } from "@/lib/derive";
-import { brl, currentMonth, daysUntilDue, monthLabel, monthShort, shiftMonth, todayISO, toneClasses } from "@/lib/format";
+import { brl, currentMonth, monthLabel, monthShort, shiftMonth, todayISO, toneClasses } from "@/lib/format";
 import { monthlyComparison } from "@/lib/derive";
 import { downloadBlob } from "@/lib/utils";
 import { reportFilename, reportPdf } from "@/lib/pdf";
@@ -109,47 +108,82 @@ export function ReportsPage() {
         title="Relatórios"
         description="Recebimentos, inadimplência e evolução por carteira e conta."
         icon={<ChartNoAxesCombined className="h-5 w-5" />}
+        actionsClassName="w-full flex-nowrap gap-1.5 sm:w-auto sm:flex-wrap sm:gap-2"
         actions={
           <>
-            <InputSelect
-              aria-label="Carteira"
-              className="h-9 w-36 text-xs"
-              value={tab}
-              onChange={(event) => setParam({ tab: event.target.value })}
-            >
-              <option value="all">Todas as carteiras</option>
-              {CLIENT_TABS.map((wallet) => (
-                <option key={wallet} value={wallet}>
-                  {wallet}
-                </option>
-              ))}
-            </InputSelect>
-            <div className="flex items-center rounded-lg border bg-surface shadow-sm">
-              <Button variant="ghost" size="icon-sm" onClick={() => setParam({ month: shiftMonth(month, -1) })} aria-label="Mês anterior">
-                <ArrowRight className="h-4 w-4 rotate-180" />
+            <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+              <InputSelect
+                aria-label="Carteira"
+                className="report-wallet h-8 w-full pl-1.5 pr-5 sm:h-9 sm:pl-3 sm:pr-8 sm:text-xs"
+                value={tab}
+                onChange={(event) => setParam({ tab: event.target.value })}
+              >
+                <option value="all">Todas as carteiras</option>
+                {CLIENT_TABS.map((wallet) => (
+                  <option key={wallet} value={wallet}>
+                    {wallet}
+                  </option>
+                ))}
+              </InputSelect>
+            </div>
+            <div className="flex h-8 shrink-0 items-center rounded-lg border bg-surface shadow-sm sm:h-9">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="h-7 w-7 sm:h-8 sm:w-8"
+                onClick={() => setParam({ month: shiftMonth(month, -1) })}
+                aria-label="Mês anterior"
+              >
+                <ArrowRight className="h-3.5 w-3.5 rotate-180 sm:h-4 sm:w-4" />
               </Button>
-              <input
-                type="month"
-                aria-label="Mês do relatório"
-                value={month}
-                onChange={(event) => event.target.value && setParam({ month: event.target.value, from: from > event.target.value ? event.target.value : from })}
-                className="h-8 w-36 border-0 bg-transparent px-1 text-center text-xs font-semibold outline-none"
-              />
-              <Button variant="ghost" size="icon-sm" onClick={() => setParam({ month: shiftMonth(month, 1) })} aria-label="Próximo mês">
-                <ArrowRight className="h-4 w-4" />
+              <div className="relative h-full w-[3.75rem] sm:w-36">
+                <span className="report-month pointer-events-none flex h-full items-center justify-center font-semibold tabular-nums sm:hidden">
+                  {monthShort(month)}/{month.slice(0, 4)}
+                </span>
+                <input
+                  type="month"
+                  aria-label="Mês do relatório"
+                  value={month}
+                  onChange={(event) => event.target.value && setParam({ month: event.target.value, from: from > event.target.value ? event.target.value : from })}
+                  className="absolute inset-0 h-full w-full cursor-pointer border-0 bg-transparent px-1 text-center text-xs font-semibold outline-none opacity-0 sm:static sm:w-36 sm:cursor-default sm:opacity-100"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="h-7 w-7 sm:h-8 sm:w-8"
+                onClick={() => setParam({ month: shiftMonth(month, 1) })}
+                aria-label="Próximo mês"
+              >
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </Button>
             </div>
-            <Button variant="outline" size="sm" className="h-9" onClick={() => setReseller(true)}>
-              <ListOrdered className="h-4 w-4" /> Lista de clientes
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 w-8 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-2.5"
+              onClick={() => setReseller(true)}
+              aria-label="Lista de clientes"
+              title="Lista de clientes"
+            >
+              <ListOrdered className="h-4 w-4" />
+              <span className="hidden sm:inline">Lista de clientes</span>
             </Button>
-            <Button size="sm" className="h-9" onClick={exportPdf}>
-              <Download className="h-4 w-4" /> PDF
+            <Button
+              size="sm"
+              className="h-8 w-8 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-2.5"
+              onClick={exportPdf}
+              aria-label="Gerar PDF"
+              title="PDF"
+            >
+              <Download className="h-4 w-4" />
+              <span className="hidden sm:inline">PDF</span>
             </Button>
           </>
         }
       />
 
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
         <Kpi
           label="Recebido no mês"
           value={brl(report.received)}
@@ -407,30 +441,6 @@ export function ReportsPage() {
             })}
           </div>
         </Card>
-        <Card className="p-4">
-          <h2 className="flex items-center gap-1.5 font-display text-sm font-bold">
-            <TrendingDown className="h-4 w-4 text-primary" /> Próximos vencimentos
-          </h2>
-          <ul className="mt-2 divide-y divide-border/60">
-            {db.clients
-              .filter((client) => client.due_day != null)
-              .map((client) => ({ client, days: daysUntilDue(client.due_day) }))
-              .filter((row) => row.days != null && row.days >= 0)
-              .sort((a, b) => (a.days ?? 0) - (b.days ?? 0))
-              .slice(0, 4)
-              .map(({ client, days }) => {
-                return (
-                  <li key={client.id} className="flex items-center gap-2 py-1.5 text-[11px]">
-                    <span className="w-9 shrink-0 font-bold tabular-nums text-primary">
-                      {days === 0 ? "hoje" : `${days}d`}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{client.name}</span>
-                    <span className="text-muted-foreground">{brl(client.value)}</span>
-                  </li>
-                );
-              })}
-          </ul>
-        </Card>
       </div>
 
       <ResellerDialog open={reseller} onOpenChange={setReseller} month={month} />
@@ -462,14 +472,14 @@ function Kpi({
   tone: "primary" | "success" | "warning" | "danger";
 }) {
   return (
-    <Card className="flex min-w-0 flex-col gap-1 p-3">
-      <div className="flex items-center justify-between gap-1.5">
-        <span className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+    <Card className="flex min-w-0 flex-col gap-1 p-2.5 sm:p-3">
+      <div className="flex items-start justify-between gap-1">
+        <span className="kpi-title min-w-0 text-[9px] font-semibold uppercase leading-tight tracking-[0.05em] text-muted-foreground sm:text-[10px] sm:tracking-[0.12em]">
           {label}
         </span>
         <span
           className={cn(
-            "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
+            "grid h-6 w-6 shrink-0 place-items-center rounded-md sm:h-7 sm:w-7 sm:rounded-lg",
             tone === "primary" && "bg-primary/10 text-primary",
             tone === "success" && "bg-success/10 text-success",
             tone === "warning" && "bg-warning/10 text-warning",
@@ -479,8 +489,8 @@ function Kpi({
           {icon}
         </span>
       </div>
-      <p className="break-words font-display text-xl font-extrabold tabular-nums">{value}</p>
-      <p className="truncate text-[10px] text-muted-foreground">{detail}</p>
+      <p className="kpi-value break-words font-display text-[17px] font-extrabold leading-tight tabular-nums sm:text-xl">{value}</p>
+      <p className="kpi-detail text-[9px] leading-snug text-muted-foreground sm:text-[10px]">{detail}</p>
     </Card>
   );
 }

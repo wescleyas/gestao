@@ -617,12 +617,14 @@ export function PageHeader({
   title,
   description,
   actions,
+  actionsClassName,
   icon,
 }: {
   eyebrow?: string;
   title: React.ReactNode;
   description?: string;
   actions?: React.ReactNode;
+  actionsClassName?: string;
   icon?: React.ReactNode;
 }) {
   return (
@@ -643,7 +645,7 @@ export function PageHeader({
           {description && <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{description}</p>}
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className={cn("flex flex-wrap items-center gap-2", actionsClassName)}>{actions}</div>}
     </header>
   );
 }
