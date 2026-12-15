@@ -492,7 +492,15 @@ function DueList({
                   {client.name.slice(0, 1)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">{client.name}</span>
-                <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:inline">{client.tab}</span>
+                <span
+                  title={client.tab}
+                  className={cn(
+                    "max-w-[4.5rem] shrink-0 truncate rounded-full border px-1.5 py-0.5 text-[9px] font-semibold leading-none",
+                    toneClasses(client.tab),
+                  )}
+                >
+                  {client.tab}
+                </span>
                 <span className="shrink-0 text-xs font-semibold tabular-nums">{brl(client.value)}</span>
               </button>
             </li>

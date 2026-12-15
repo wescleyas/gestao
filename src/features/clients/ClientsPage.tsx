@@ -39,7 +39,6 @@ import { ClientDetailSheet } from "@/features/clients/ClientDetailSheet";
 import { ServerChip } from "@/components/ServerChip";
 import {
   CLIENT_TABS,
-  clientAppRows,
   clientServers,
   clientStatusSummary,
   matchesFilters,
@@ -341,89 +340,133 @@ export function ClientsPage() {
           </div>
         )}
 
-        <ul className="divide-y divide-border/60 md:hidden">
-          {filtered.map((client) => {
-            const servers = clientServers(client);
-            const apps = clientAppRows(
-              client,
-              db.clientApps.filter((app) => app.client_id === client.id),
-            );
-            return (
-              <li key={client.id} className="px-3 py-3">
-                <div className="flex items-start gap-2.5">
+        <div className="md:hidden">
+          <table className="data-table compact w-full table-fixed">
+            <colgroup>
+              <col className="w-7" />
+              <col />
+              <col className="w-7" />
+              <col className="w-[3.25rem]" />
+              <col className="w-[3.75rem]" />
+              <col className="w-[3.25rem]" />
+              <col className="w-8" />
+            </colgroup>
+            <thead className="bg-muted/60">
+              <tr className="h-8 text-[9px] uppercase tracking-normal">
+                <th className="text-left">
                   <Checkbox
-                    aria-label={`Selecionar ${client.name}`}
-                    checked={selected.has(client.id)}
+                    aria-label="Selecionar todos"
+                    checked={allSelected}
                     onChange={() =>
-                      setSelected((current) => {
-                        const next = new Set(current);
-                        if (!next.delete(client.id)) next.add(client.id);
-                        return next;
-                      })
+                      setSelected(allSelected ? new Set() : new Set(filtered.map((client) => client.id)))
                     }
-                    className="mt-1"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setDetail(client)}
-                    className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                  >
-                    <span
-                      className={cn(
-                        "grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-xs font-bold",
-                        toneClasses(client.name),
-                      )}
-                    >
-                      {client.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{client.name}</span>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                        {client.due_day ? `Vence dia ${client.due_day}` : "Sem vencimento"}
-                        {client.app ? ` · ${client.app}` : ""}
-                        {apps.length > 1 ? ` +${apps.length - 1}` : ""}
-                      </span>
-                      {servers.length > 0 && (
-                        <span className="mt-1 flex flex-wrap items-center gap-1">
-                          {servers.map((server) => (
-                            <ServerChip key={server} name={server} className="h-5 w-5 text-[9px]" />
-                          ))}
+                </th>
+                <th className="text-left">Cliente</th>
+                <th className="text-center">Dia</th>
+                <th className="text-left">Aplicativo</th>
+                <th className="text-left">Servidor</th>
+                <th className="text-right">Valor</th>
+                <th className="text-right">
+                  <span className="sr-only">Ações rápidas</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((client) => {
+                const servers = clientServers(client);
+                return (
+                  <tr key={client.id} className="h-10">
+                    <td>
+                      <Checkbox
+                        aria-label={`Selecionar ${client.name}`}
+                        checked={selected.has(client.id)}
+                        onChange={() =>
+                          setSelected((current) => {
+                            const next = new Set(current);
+                            if (!next.delete(client.id)) next.add(client.id);
+                            return next;
+                          })
+                        }
+                      />
+                    </td>
+                    <td className="min-w-0">
+                      <button
+                        onClick={() => setDetail(client)}
+                        className="block w-full truncate text-left text-[11px] font-semibold"
+                        title={client.name}
+                      >
+                        {client.name}
+                      </button>
+                    </td>
+                    <td className="text-center">
+                      {client.due_day ? (
+                        <span className="inline-grid h-5 min-w-5 place-items-center rounded bg-muted px-1 text-[10px] font-bold tabular-nums">
+                          {client.due_day}
                         </span>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground">—</span>
                       )}
-                    </span>
-                  </button>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-bold tabular-nums">{brl(client.value)}</span>
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center justify-end gap-1 border-t border-border/50 pt-1.5">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Ações rápidas de ${client.name}`}
+                    </td>
+                    <td className="min-w-0">
+                      <button
+                        onClick={() => setDetail(client)}
+                        className="block w-full truncate text-left text-[10px] font-medium"
+                        title={client.app ?? ""}
                       >
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem onSelect={() => setEditing(client)}>
-                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => remove([client])}
-                        className="text-danger data-[highlighted]:bg-danger/10"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Excluir
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                        {client.app ?? "—"}
+                      </button>
+                    </td>
+                    <td>
+                      <div className="flex flex-nowrap items-center gap-0.5 overflow-hidden">
+                        {servers.length ? (
+                          servers.slice(0, 2).map((item) => (
+                            <ServerChip key={item} name={item} className="h-4 w-4 px-0.5 text-[8px]" />
+                          ))
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground">—</span>
+                        )}
+                        {servers.length > 2 && (
+                          <span className="shrink-0 text-[9px] font-semibold text-muted-foreground">
+                            +{servers.length - 2}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="text-right text-[11px] font-semibold tabular-nums">{brl(client.value)}</td>
+                    <td>
+                      <div className="flex items-center justify-end">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="h-6 w-6"
+                              aria-label={`Ações rápidas de ${client.name}`}
+                            >
+                              <MoreVertical className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                            <DropdownMenuItem onSelect={() => setEditing(client)}>
+                              <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => remove([client])}
+                              className="text-danger data-[highlighted]:bg-danger/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className="hidden overflow-x-auto md:block">
           <table className="data-table pairs w-full min-w-[42rem] table-fixed text-sm">

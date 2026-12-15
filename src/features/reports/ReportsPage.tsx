@@ -331,11 +331,11 @@ export function ReportsPage() {
           <div className="overflow-x-auto">
             <table className="data-table compact w-full table-fixed text-[11px] sm:text-xs">
               <colgroup>
-                <col className="w-[39%]" />
-                <col className="w-[18%]" />
-                <col className="w-[12%]" />
-                <col className="w-[18%]" />
-                <col className="w-[13%]" />
+                <col className="w-[34%]" />
+                <col className="w-[17%]" />
+                <col className="w-[14%]" />
+                <col className="w-[19%]" />
+                <col className="w-[16%]" />
               </colgroup>
               <thead className="bg-muted/60 text-[9px] uppercase tracking-wider sm:text-[10px]">
                 <tr>

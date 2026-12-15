@@ -404,12 +404,18 @@ header.app-topbar {
 }
 
 /*
- * Tabela de atrasos no celular: fonte menor e respiro curto para as cinco
- * colunas caberem em 100% da largura.
+ * Tabelas compactas no celular (Cadastro, Pagamentos e Atrasos): mesma
+ * estrutura de colunas do desktop, com fonte menor e respiro curto para
+ * caber em 100% da largura sem esconder os títulos.
  */
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .data-table.compact {
     font-size: 11px;
+  }
+  .data-table.compact thead th {
+    font-size: 8px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
   }
   .data-table.compact th,
   .data-table.compact td {

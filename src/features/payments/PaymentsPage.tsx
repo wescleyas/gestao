@@ -349,51 +349,83 @@ export function PaymentsPage() {
           )}
         </div>
 
-        <ul className="divide-y divide-border/60 md:hidden">
-          {rows.map((client) => {
-            const state = index.status(client);
-            const payment = index.byClient.get(client.id);
-            const overdue = isPaymentOverdue(client, month, state);
-            return (
-              <li key={client.id} className="flex items-start gap-2.5 px-3 py-3">
-                <Checkbox
-                  aria-label={`Selecionar ${client.name}`}
-                  disabled={state !== "pending"}
-                  checked={picked.has(client.id)}
-                  onChange={() =>
-                    setPicked((current) => {
-                      const next = new Set(current);
-                      if (!next.delete(client.id)) next.add(client.id);
-                      return next;
-                    })
-                  }
-                  className="mt-1"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSelectedClient(client)}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{client.name}</span>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                        Dia {client.due_day ?? "—"}
-                        {overdue ? " · em atraso" : ""}
+        <div className="md:hidden">
+          <table className="data-table compact w-full table-fixed">
+            <colgroup>
+              <col className="w-8" />
+              <col />
+              <col className="w-9" />
+              <col className="w-[4rem]" />
+              <col className="w-[4.5rem]" />
+            </colgroup>
+            <thead className="bg-muted/60">
+              <tr className="h-8 text-[9px] uppercase tracking-wider">
+                <th className="text-left">
+                  <Checkbox
+                    aria-label="Selecionar todos os pendentes"
+                    checked={allPicked}
+                    disabled={pendingRows.length === 0}
+                    onChange={() =>
+                      setPicked(allPicked ? new Set() : new Set(pendingRows.map((client) => client.id)))
+                    }
+                  />
+                </th>
+                <th className="text-left">Cliente</th>
+                <th className="text-center">Dia</th>
+                <th className="text-right">Valor</th>
+                <th className="text-right">Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((client) => {
+                const state = index.status(client);
+                const payment = index.byClient.get(client.id);
+                const overdue = isPaymentOverdue(client, month, state);
+                return (
+                  <tr key={client.id} className="h-10">
+                    <td>
+                      <Checkbox
+                        aria-label={`Selecionar ${client.name}`}
+                        disabled={state !== "pending"}
+                        checked={picked.has(client.id)}
+                        onChange={() =>
+                          setPicked((current) => {
+                            const next = new Set(current);
+                            if (!next.delete(client.id)) next.add(client.id);
+                            return next;
+                          })
+                        }
+                      />
+                    </td>
+                    <td className="min-w-0">
+                      <button
+                        onClick={() => setSelectedClient(client)}
+                        className="block w-full truncate text-left text-[11px] font-semibold"
+                        title={client.name}
+                      >
+                        {client.name}
+                      </button>
+                      {overdue && <span className="block text-[9px] font-medium text-danger">em atraso</span>}
+                    </td>
+                    <td className="text-center">
+                      <span className="inline-grid h-5 min-w-5 place-items-center rounded px-1 text-[10px] font-bold tabular-nums">
+                        {client.due_day ?? "—"}
                       </span>
-                    </span>
-                    <span className="shrink-0 text-sm font-bold tabular-nums">
+                    </td>
+                    <td className="text-right text-[11px] font-semibold tabular-nums">
                       {brl(payment?.amount ?? client.value)}
-                    </span>
-                  </span>
-                </button>
-                <div className="shrink-0 self-center">
-                  <SituationControl state={state} overdue={overdue} onOpen={() => setSelectedClient(client)} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    </td>
+                    <td>
+                      <div className="flex items-center justify-end">
+                        <SituationControl state={state} overdue={overdue} onOpen={() => setSelectedClient(client)} />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className="hidden overflow-x-auto md:block">
           <table className="data-table w-full min-w-[38rem] table-fixed text-sm">
