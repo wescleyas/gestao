@@ -426,7 +426,7 @@ export function AppShell() {
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-[100rem] flex-1 px-3 pb-24 pt-4 sm:px-5 sm:pb-8 sm:pt-6">
+          <main className="mx-auto w-full max-w-[100rem] flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-4 sm:px-5 sm:pt-6 lg:pb-8">
             <Outlet />
           </main>
         </div>

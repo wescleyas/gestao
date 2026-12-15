@@ -260,7 +260,7 @@ export function Sheet({
             className,
           )}
         >
-          <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
+          <div className="flex items-start justify-between gap-3 border-b px-5 pb-4 pt-[calc(1rem+env(safe-area-inset-top,0px))]">
             <div className="min-w-0">
               <DialogPrimitive.Title className="font-display text-lg font-bold">{title}</DialogPrimitive.Title>
               {description && (
@@ -274,7 +274,9 @@ export function Sheet({
               <span className="sr-only">Fechar</span>
             </DialogPrimitive.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
+            {children}
+          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

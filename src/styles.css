@@ -386,6 +386,14 @@ header.app-topbar {
     font-size: 12.5px;
     line-height: 1.4;
   }
+  /*
+   * Filtro de status (Todos / Ativos / Inativos) no celular: menor que o
+   * ganho global de legibilidade, para o bloco encolher e a busca crescer.
+   */
+  .status-toggle {
+    font-size: 10px;
+    line-height: 1.3;
+  }
   .data-table {
     font-size: 13px;
   }
@@ -410,12 +418,31 @@ header.app-topbar {
  */
 @media (max-width: 767px) {
   .data-table.compact {
-    font-size: 11px;
+    font-size: 10px;
   }
   .data-table.compact thead th {
     font-size: 8px;
     letter-spacing: 0.01em;
     white-space: nowrap;
+  }
+  .data-table.compact tbody td {
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  /* Sobrescreve o ganho de legibilidade global dentro das tabelas compactas. */
+  .data-table.compact tbody td .cell-sub {
+    font-size: 8.5px;
+    line-height: 1.2;
+  }
+  .data-table.compact tbody td .situation-chip {
+    font-size: 9.5px;
+    line-height: 1.25;
+    padding: 0.15rem 0.35rem;
+    gap: 0.15rem;
+  }
+  .data-table.compact tbody td .situation-chip svg {
+    height: 0.6rem;
+    width: 0.6rem;
   }
   .data-table.compact th,
   .data-table.compact td {

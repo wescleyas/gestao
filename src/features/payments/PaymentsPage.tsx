@@ -352,11 +352,11 @@ export function PaymentsPage() {
         <div className="md:hidden">
           <table className="data-table compact w-full table-fixed">
             <colgroup>
-              <col className="w-8" />
+              <col className="w-7" />
               <col />
-              <col className="w-9" />
-              <col className="w-[4rem]" />
-              <col className="w-[4.5rem]" />
+              <col className="w-7" />
+              <col className="w-[3.75rem]" />
+              <col className="w-[5.75rem]" />
             </colgroup>
             <thead className="bg-muted/60">
               <tr className="h-8 text-[9px] uppercase tracking-wider">
@@ -400,19 +400,19 @@ export function PaymentsPage() {
                     <td className="min-w-0">
                       <button
                         onClick={() => setSelectedClient(client)}
-                        className="block w-full truncate text-left text-[11px] font-semibold"
+                        className="block w-full truncate text-left font-semibold"
                         title={client.name}
                       >
                         {client.name}
                       </button>
-                      {overdue && <span className="block text-[9px] font-medium text-danger">em atraso</span>}
+                      {overdue && <span className="cell-sub block font-medium text-danger">em atraso</span>}
                     </td>
                     <td className="text-center">
-                      <span className="inline-grid h-5 min-w-5 place-items-center rounded px-1 text-[10px] font-bold tabular-nums">
+                      <span className="inline-grid h-5 min-w-5 place-items-center rounded px-1 font-bold tabular-nums">
                         {client.due_day ?? "—"}
                       </span>
                     </td>
-                    <td className="text-right text-[11px] font-semibold tabular-nums">
+                    <td className="text-right font-semibold tabular-nums">
                       {brl(payment?.amount ?? client.value)}
                     </td>
                     <td>
@@ -594,13 +594,13 @@ function SituationControl({
   overdue: boolean;
   onOpen: () => void;
 }) {
-  if (state === "inactive") return <Badge tone="neutral">Inativo</Badge>;
+  if (state === "inactive") return <Badge tone="neutral" className="situation-chip">Inativo</Badge>;
   if (state === "paid") {
     return (
       <button
         onClick={onOpen}
         title="Pagamento registrado"
-        className="inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-[11px] font-semibold text-success ring-1 ring-inset ring-success/25 transition-colors hover:bg-success/15"
+        className="situation-chip inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-[11px] font-semibold text-success ring-1 ring-inset ring-success/25 transition-colors hover:bg-success/15"
       >
         <Check className="h-3 w-3" /> Pago
       </button>
@@ -611,7 +611,7 @@ function SituationControl({
       onClick={onOpen}
       title={overdue ? "Em atraso · registrar pagamento" : "Registrar pagamento"}
       className={cn(
-        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset transition-colors",
+        "situation-chip inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset transition-colors",
         overdue
           ? "bg-warning/15 text-warning ring-warning/30 hover:bg-warning/25"
           : "bg-muted text-muted-foreground ring-border hover:bg-muted/70 hover:text-foreground",

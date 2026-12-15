@@ -36,7 +36,6 @@ import {
 } from "@/components/ui";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { ClientDetailSheet } from "@/features/clients/ClientDetailSheet";
-import { ServerChip } from "@/components/ServerChip";
 import {
   CLIENT_TABS,
   clientServers,
@@ -225,10 +224,10 @@ export function ClientsPage() {
       />
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <MiniStat label="Clientes" value={String(summary.total)} detail={`${tabClients.length} na carteira`} icon={<Users className="h-4 w-4" />} />
-        <MiniStat label="Receita mensal" value={brl(revenue)} detail={`${activeCount} ativos`} icon={<Wallet className="h-4 w-4" />} tone="success" />
-        <MiniStat label="Ativos" value={String(activeCount)} detail="com dia de vencimento" icon={<Check className="h-4 w-4" />} tone="primary" />
-        <MiniStat label="Inativos" value={String(inactiveCount)} detail="sem vencimento" icon={<RotateCcw className="h-4 w-4" />} tone="muted" />
+        <MiniStat label="Clientes" value={String(summary.total)} icon={<Users className="h-4 w-4" />} />
+        <MiniStat label="Receita mensal" value={brl(revenue)} icon={<Wallet className="h-4 w-4" />} tone="success" />
+        <MiniStat label="Ativos" value={String(activeCount)} icon={<Check className="h-4 w-4" />} tone="primary" />
+        <MiniStat label="Inativos" value={String(inactiveCount)} icon={<RotateCcw className="h-4 w-4" />} tone="muted" />
       </div>
 
       <Card className="overflow-hidden">
@@ -256,7 +255,7 @@ export function ClientsPage() {
                   key={key}
                   onClick={() => updateClientFilters(tab, { status: key })}
                   className={cn(
-                    "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+                    "status-toggle rounded-md px-1.5 py-1 font-semibold transition-colors",
                     status === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -346,10 +345,9 @@ export function ClientsPage() {
               <col className="w-7" />
               <col />
               <col className="w-7" />
-              <col className="w-[3.25rem]" />
-              <col className="w-[3.75rem]" />
-              <col className="w-[3.25rem]" />
-              <col className="w-8" />
+              <col className="w-[4.25rem]" />
+              <col className="w-[3.5rem]" />
+              <col className="w-10" />
             </colgroup>
             <thead className="bg-muted/60">
               <tr className="h-8 text-[9px] uppercase tracking-normal">
@@ -364,8 +362,7 @@ export function ClientsPage() {
                 </th>
                 <th className="text-left">Cliente</th>
                 <th className="text-center">Dia</th>
-                <th className="text-left">Aplicativo</th>
-                <th className="text-left">Servidor</th>
+                <th className="text-left">Apps</th>
                 <th className="text-right">Valor</th>
                 <th className="text-right">
                   <span className="sr-only">Ações rápidas</span>
@@ -373,110 +370,90 @@ export function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((client) => {
-                const servers = clientServers(client);
-                return (
-                  <tr key={client.id} className="h-10">
-                    <td>
-                      <Checkbox
-                        aria-label={`Selecionar ${client.name}`}
-                        checked={selected.has(client.id)}
-                        onChange={() =>
-                          setSelected((current) => {
-                            const next = new Set(current);
-                            if (!next.delete(client.id)) next.add(client.id);
-                            return next;
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="min-w-0">
-                      <button
-                        onClick={() => setDetail(client)}
-                        className="block w-full truncate text-left text-[11px] font-semibold"
-                        title={client.name}
-                      >
-                        {client.name}
-                      </button>
-                    </td>
-                    <td className="text-center">
-                      {client.due_day ? (
-                        <span className="inline-grid h-5 min-w-5 place-items-center rounded bg-muted px-1 text-[10px] font-bold tabular-nums">
-                          {client.due_day}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="min-w-0">
-                      <button
-                        onClick={() => setDetail(client)}
-                        className="block w-full truncate text-left text-[10px] font-medium"
-                        title={client.app ?? ""}
-                      >
-                        {client.app ?? "—"}
-                      </button>
-                    </td>
-                    <td>
-                      <div className="flex flex-nowrap items-center gap-0.5 overflow-hidden">
-                        {servers.length ? (
-                          servers.slice(0, 2).map((item) => (
-                            <ServerChip key={item} name={item} className="h-4 w-4 px-0.5 text-[8px]" />
-                          ))
-                        ) : (
-                          <span className="text-[10px] text-muted-foreground">—</span>
-                        )}
-                        {servers.length > 2 && (
-                          <span className="shrink-0 text-[9px] font-semibold text-muted-foreground">
-                            +{servers.length - 2}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="text-right text-[11px] font-semibold tabular-nums">{brl(client.value)}</td>
-                    <td>
-                      <div className="flex items-center justify-end">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              className="h-6 w-6"
-                              aria-label={`Ações rápidas de ${client.name}`}
-                            >
-                              <MoreVertical className="h-3.5 w-3.5" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem onSelect={() => setEditing(client)}>
-                              <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() => remove([client])}
-                              className="text-danger data-[highlighted]:bg-danger/10"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" /> Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+              {filtered.map((client) => (
+                <tr key={client.id} className="h-10">
+                  <td>
+                    <Checkbox
+                      aria-label={`Selecionar ${client.name}`}
+                      checked={selected.has(client.id)}
+                      onChange={() =>
+                        setSelected((current) => {
+                          const next = new Set(current);
+                          if (!next.delete(client.id)) next.add(client.id);
+                          return next;
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="min-w-0">
+                    <button
+                      onClick={() => setDetail(client)}
+                      className="block w-full truncate text-left font-semibold"
+                      title={client.name}
+                    >
+                      {client.name}
+                    </button>
+                  </td>
+                  <td className="text-center">
+                    {client.due_day ? (
+                      <span className="inline-grid h-5 min-w-5 place-items-center rounded bg-muted px-1 font-bold tabular-nums">
+                        {client.due_day}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="min-w-0">
+                    <button
+                      onClick={() => setDetail(client)}
+                      className="block w-full truncate text-left font-medium"
+                      title={client.app ?? ""}
+                    >
+                      {client.app ?? "—"}
+                    </button>
+                  </td>
+                  <td className="text-right font-semibold tabular-nums">{brl(client.value)}</td>
+                  <td>
+                    <div className="flex items-center justify-end">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="h-6 w-6"
+                            aria-label={`Ações rápidas de ${client.name}`}
+                          >
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onSelect={() => setEditing(client)}>
+                            <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => remove([client])}
+                            className="text-danger data-[highlighted]:bg-danger/10"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="data-table pairs w-full min-w-[42rem] table-fixed text-sm">
+          <table className="data-table w-full min-w-[38rem] table-fixed text-sm">
             <colgroup>
               <col className="w-11" />
-              <col className="w-[27%]" />
-              <col className="w-[7%]" />
-              <col className="w-[22%]" />
-              <col className="w-[17%]" />
-              <col className="w-[14%]" />
+              <col className="w-[30%]" />
+              <col className="w-[8%]" />
+              <col className="w-[26%]" />
+              <col className="w-[18%]" />
               <col className="w-12" />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
@@ -500,8 +477,7 @@ export function ClientsPage() {
                     Dia {sortIcon("due_day")}
                   </button>
                 </th>
-                <th className="text-left">Aplicativo</th>
-                <th className="text-left">Servidor</th>
+                <th className="text-left">Apps</th>
                 <th className="text-right">Valor</th>
                 <th className="text-right">
                   <span className="sr-only">Ações rápidas</span>
@@ -509,110 +485,98 @@ export function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((client) => {
-                const servers = clientServers(client);
-                return (
-                  <tr
-                    key={client.id}
-                    ref={highlight === client.id ? rowRef : undefined}
-                    data-active={highlight === client.id}
-                    className="h-12 scroll-mt-24"
-                  >
-                    <td>
-                      <Checkbox
-                        aria-label={`Selecionar ${client.name}`}
-                        checked={selected.has(client.id)}
-                        onChange={() =>
-                          setSelected((current) => {
-                            const next = new Set(current);
-                            if (!next.delete(client.id)) next.add(client.id);
-                            return next;
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="min-w-0">
+              {filtered.map((client) => (
+                <tr
+                  key={client.id}
+                  ref={highlight === client.id ? rowRef : undefined}
+                  data-active={highlight === client.id}
+                  className="h-12 scroll-mt-24"
+                >
+                  <td>
+                    <Checkbox
+                      aria-label={`Selecionar ${client.name}`}
+                      checked={selected.has(client.id)}
+                      onChange={() =>
+                        setSelected((current) => {
+                          const next = new Set(current);
+                          if (!next.delete(client.id)) next.add(client.id);
+                          return next;
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="min-w-0">
+                    <button
+                      onClick={() => setDetail(client)}
+                      className="flex min-w-0 items-center gap-2 text-left"
+                    >
+                      <span
+                        className={cn(
+                          "grid h-8 w-8 shrink-0 place-items-center rounded-lg border text-[10px] font-bold",
+                          toneClasses(client.name),
+                        )}
+                      >
+                        {client.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-semibold">{client.name}</span>
+                        <span className="block truncate text-[10px] text-muted-foreground">
+                          {client.notes ? client.notes : `Criado em ${formatDateBR(client.created_at)}`}
+                        </span>
+                      </span>
+                    </button>
+                  </td>
+                  <td className="text-center">
+                    {client.due_day ? (
+                      <span className="inline-grid h-7 min-w-7 place-items-center rounded-md bg-muted px-1.5 text-xs font-bold tabular-nums">
+                        {client.due_day}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="min-w-0">
+                    {client.app ? (
                       <button
                         onClick={() => setDetail(client)}
-                        className="flex min-w-0 items-center gap-2 text-left"
+                        className="block w-full truncate text-left text-xs font-medium"
+                        title={client.app}
                       >
-                        <span
-                          className={cn(
-                            "grid h-8 w-8 shrink-0 place-items-center rounded-lg border text-[10px] font-bold",
-                            toneClasses(client.name),
-                          )}
-                        >
-                          {client.name.slice(0, 1).toUpperCase()}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-semibold">{client.name}</span>
-                          <span className="block truncate text-[10px] text-muted-foreground">
-                            {client.notes ? client.notes : `Criado em ${formatDateBR(client.created_at)}`}
-                          </span>
-                        </span>
+                        {client.app}
                       </button>
-                    </td>
-                    <td className="text-center">
-                      {client.due_day ? (
-                        <span className="inline-grid h-7 min-w-7 place-items-center rounded-md bg-muted px-1.5 text-xs font-bold tabular-nums">
-                          {client.due_day}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="min-w-0">
-                      {client.app ? (
-                        <button
-                          onClick={() => setDetail(client)}
-                          className="block w-full truncate text-left text-xs font-medium"
-                          title={client.app}
-                        >
-                          {client.app}
-                        </button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {servers.length ? (
-                          servers.map((item) => <ServerChip key={item} name={item} />)
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
-                    <td>
-                      <div className="flex items-center justify-end">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`Ações rápidas de ${client.name}`}
-                            >
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem onSelect={() => setEditing(client)}>
-                              <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() => remove([client])}
-                              className="text-danger data-[highlighted]:bg-danger/10"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" /> Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
+                  <td>
+                    <div className="flex items-center justify-end">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Ações rápidas de ${client.name}`}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onSelect={() => setEditing(client)}>
+                            <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => remove([client])}
+                            className="text-danger data-[highlighted]:bg-danger/10"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -681,18 +645,16 @@ export function ClientsPage() {
 function MiniStat({
   label,
   value,
-  detail,
   icon,
   tone = "primary",
 }: {
   label: string;
   value: string;
-  detail: string;
   icon: React.ReactNode;
   tone?: "primary" | "success" | "muted";
 }) {
   return (
-    <Card className="flex min-w-0 items-start gap-2.5 p-3">
+    <Card className="flex min-w-0 items-center gap-2.5 p-3">
       <span
         className={cn(
           "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
@@ -704,11 +666,10 @@ function MiniStat({
         {icon}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">
+        <p className="whitespace-nowrap text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">
           {label}
         </p>
-        <p className="font-display text-[15px] font-bold leading-tight tabular-nums sm:text-base">{value}</p>
-        <p className="text-[10px] leading-snug text-muted-foreground">{detail}</p>
+        <p className="truncate font-display text-[15px] font-bold leading-tight tabular-nums sm:text-base">{value}</p>
       </div>
     </Card>
   );
