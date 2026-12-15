@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   Check,
   CircleAlert,
+  Copy,
   Plus,
   Server,
   Star,
@@ -56,6 +57,20 @@ export function ClientDialog({
   });
   const [rows, setRows] = useState<AppRowDraft[]>(() => clientAppRows(client, apps));
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState<string | null>(null);
+
+  async function copyText(key: string, value: string | null) {
+    const text = (value ?? "").trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 1400);
+      toast.success("Copiado.");
+    } catch {
+      toast.error("Não foi possível copiar.");
+    }
+  }
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((prev) => ({ ...prev, [key]: event.target.value }));
@@ -66,7 +81,7 @@ export function ClientDialog({
     if (name && db.clients.some((row) => row.tab === form.tab && row.name.toLowerCase() === name && row.id !== client?.id))
       list.push("Já existe um cliente com esse nome nesta carteira.");
     if (!form.due_day) list.push("Sem dia de vencimento o cliente fica marcado como inativo.");
-    if (!form.value.trim()) list.push("Informe a mensalidade para os relatórios ficarem completos.");
+    if (!form.value.trim()) list.push("Informe o valor para os relatórios ficarem completos.");
     if (![form.server1, form.server2, form.server3, form.server4].some(Boolean))
       list.push("Nenhum servidor vinculado.");
     return list;
@@ -80,7 +95,7 @@ export function ClientDialog({
     if (day != null && (!Number.isInteger(day) || day < 1 || day > 31))
       return setError("O dia de vencimento deve estar entre 1 e 31.");
     const value = form.value.trim() ? parseMoney(form.value) : 0;
-    if (value === null) return setError("Informe um valor de mensalidade válido.");
+    if (value === null) return setError("Informe um valor válido.");
     saveClient(
       {
         ...(client ? { id: client.id } : {}),
@@ -120,8 +135,8 @@ export function ClientDialog({
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-4">
-          <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2.5 sm:grid-cols-[1fr_9rem]">
-            <div className="min-w-0 space-y-1">
+          <div className="grid grid-cols-6 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_7.5rem_4.25rem_6.25rem_5.5rem]">
+            <div className="col-span-4 min-w-0 space-y-1 sm:col-span-1">
               <Label htmlFor="client-name">Nome</Label>
               <Input
                 id="client-name"
@@ -132,9 +147,9 @@ export function ClientDialog({
                 placeholder="Nome completo do cliente"
               />
             </div>
-            <div className="min-w-0 space-y-1">
+            <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
               <Label htmlFor="client-tab">Carteira</Label>
-              <InputSelect id="client-tab" value={form.tab} onChange={set("tab")}>
+              <InputSelect id="client-tab" className="w-full" value={form.tab} onChange={set("tab")}>
                 {CLIENT_TABS.map((tab) => (
                   <option key={tab} value={tab}>
                     {tab}
@@ -142,10 +157,7 @@ export function ClientDialog({
                 ))}
               </InputSelect>
             </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div className="min-w-0 space-y-1">
+            <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
               <Label htmlFor="client-day">Dia</Label>
               <Input
                 id="client-day"
@@ -158,8 +170,8 @@ export function ClientDialog({
                 className="px-2 text-center"
               />
             </div>
-            <div className="min-w-0 space-y-1">
-              <Label htmlFor="client-value">Mensalidade (R$)</Label>
+            <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
+              <Label htmlFor="client-value">Valor (R$)</Label>
               <Input
                 id="client-value"
                 inputMode="decimal"
@@ -168,7 +180,7 @@ export function ClientDialog({
                 placeholder="0,00"
               />
             </div>
-            <div className="min-w-0 space-y-1">
+            <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
               <Label>Situação</Label>
               <div className="flex h-10 items-center">
                 <Badge tone={form.due_day ? "success" : "neutral"}>
@@ -301,9 +313,9 @@ export function ClientDialog({
                         <Trash2 className="h-3.5 w-3.5 text-danger" />
                       </Button>
                     </div>
-                    <div className="mt-2.5 grid gap-2.5 pl-8 sm:grid-cols-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-12 shrink-0 text-left text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="mt-2.5 grid gap-x-3 gap-y-2.5 sm:grid-cols-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="w-10 shrink-0 text-left text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                           MAC
                         </span>
                         <Input
@@ -313,9 +325,23 @@ export function ClientDialog({
                           value={row.mac ?? ""}
                           onChange={(event) => updateRow(index, { mac: event.target.value })}
                         />
+                        <button
+                          type="button"
+                          onClick={() => void copyText(`mac-${index}`, row.mac)}
+                          disabled={!row.mac?.trim()}
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border bg-surface text-muted-foreground transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Copiar MAC"
+                          title="Copiar MAC"
+                        >
+                          {copied === `mac-${index}` ? (
+                            <Check className="h-3.5 w-3.5 text-success" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="w-12 shrink-0 text-left text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="w-10 shrink-0 text-left text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                           Chave
                         </span>
                         <Input
@@ -325,6 +351,20 @@ export function ClientDialog({
                           value={row.app_key ?? ""}
                           onChange={(event) => updateRow(index, { app_key: event.target.value })}
                         />
+                        <button
+                          type="button"
+                          onClick={() => void copyText(`chave-${index}`, row.app_key)}
+                          disabled={!row.app_key?.trim()}
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border bg-surface text-muted-foreground transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                          aria-label="Copiar Chave"
+                          title="Copiar Chave"
+                        >
+                          {copied === `chave-${index}` ? (
+                            <Check className="h-3.5 w-3.5 text-success" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
                     </div>
                   </div>
