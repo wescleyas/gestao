@@ -20,8 +20,47 @@ export type ParsedBook = {
   apps: ParsedApp[];
   appNames: string[];
   serverNames: string[];
+  accountNames: string[];
   payments: ParsedPayment[];
 };
+
+const CLIENT_HEADERS = [
+  "ID",
+  "Nome",
+  "Dt",
+  "Aplicativo",
+  "MAC Principal",
+  "Chave Principal",
+  "Serv1",
+  "Serv2",
+  "Serv3",
+  "Serv4",
+  "Valor",
+  "Observacao",
+];
+const APPS_HEADERS = [
+  "ID App",
+  "ID Cliente",
+  "Cliente",
+  "Aba",
+  "Aplicativo",
+  "MAC Principal",
+  "Chave Principal",
+  "Principal",
+  "Observacao",
+];
+const SUPPORT_HEADERS = ["Servidor", "Aplicativos", "Contas"];
+const MONTH_HEADERS = [
+  "ID Cliente",
+  "Cliente",
+  "Aba",
+  "Referencia",
+  "Dia",
+  "Valor",
+  "Conta",
+  "Recebido em",
+];
+const HISTORY_HEADERS = [...MONTH_HEADERS, "Confirmado em"];
 
 const text = (v: unknown): string | null => {
   if (v == null) return null;
@@ -45,6 +84,7 @@ export function parseWorkbook(buffer: ArrayBuffer | Uint8Array): ParsedBook {
   const payments: ParsedPayment[] = [];
   const appNames = new Set<string>();
   const serverNames = new Set<string>();
+  const accountNames = new Set<string>();
 
   for (const sheetName of wb.SheetNames) {
     const sheet = wb.Sheets[sheetName];
@@ -55,8 +95,10 @@ export function parseWorkbook(buffer: ArrayBuffer | Uint8Array): ParsedBook {
       for (const row of rows) {
         const server = text(row["Servidor"]);
         const app = text(row["Aplicativos"]);
+        const account = text(row["Contas"]);
         if (server) serverNames.add(server);
         if (app) appNames.add(app);
+        if (account) accountNames.add(account);
       }
       continue;
     }
@@ -145,6 +187,7 @@ export function parseWorkbook(buffer: ArrayBuffer | Uint8Array): ParsedBook {
     payments: [...uniquePayments.values()],
     appNames: [...appNames],
     serverNames: [...serverNames],
+    accountNames: [...accountNames],
   };
 }
 
@@ -175,7 +218,8 @@ export function exportWorkbook(db: Database): Blob {
         Valor: client.value,
         Observacao: client.notes,
       }));
-    const sheet = XLSX.utils.json_to_sheet(rows, { skipHeader: rows.length === 0 });
+    // Cabeçalhos fixos: abas vazias continuam com as colunas visíveis na planilha.
+    const sheet = XLSX.utils.json_to_sheet(rows, { header: CLIENT_HEADERS });
     sheet["!cols"] = [
       { wch: 38 },
       { wch: 26 },
@@ -206,14 +250,22 @@ export function exportWorkbook(db: Database): Blob {
       Observacao: app.notes,
     };
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appRows), APPS_SHEET);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appRows, { header: APPS_HEADERS }), APPS_SHEET);
 
-  const supportRows = Math.max(db.servers.length, db.apps.length);
-  const support: { Servidor: Cell; Aplicativos: Cell }[] = Array.from({ length: supportRows }, (_, i) => ({
-    Servidor: db.servers[i]?.name ?? null,
-    Aplicativos: db.apps[i]?.name ?? null,
-  }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(support), SUPPORT_SHEET);
+  const supportRows = Math.max(db.servers.length, db.apps.length, db.accounts.length);
+  const support: { Servidor: Cell; Aplicativos: Cell; Contas: Cell }[] = Array.from(
+    { length: supportRows },
+    (_, i) => ({
+      Servidor: db.servers[i]?.name ?? null,
+      Aplicativos: db.apps[i]?.name ?? null,
+      Contas: db.accounts[i]?.name ?? null,
+    }),
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(support, { header: SUPPORT_HEADERS }),
+    SUPPORT_SHEET,
+  );
 
   const month = currentMonth();
   const monthRows = db.payments
@@ -228,7 +280,11 @@ export function exportWorkbook(db: Database): Blob {
       Conta: payment.account,
       "Recebido em": payment.received_on ?? payment.paid_at.slice(0, 10),
     }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(monthRows), MONTH_SHEET);
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(monthRows, { header: MONTH_HEADERS }),
+    MONTH_SHEET,
+  );
 
   const historyRows = [...db.payments]
     .sort((a, b) => b.month.localeCompare(a.month))
@@ -243,7 +299,11 @@ export function exportWorkbook(db: Database): Blob {
       "Recebido em": payment.received_on ?? payment.paid_at.slice(0, 10),
       "Confirmado em": payment.paid_at,
     }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(historyRows), HISTORY_SHEET);
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(historyRows, { header: HISTORY_HEADERS }),
+    HISTORY_SHEET,
+  );
 
   const bytes = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
   return new Blob([bytes], {
@@ -330,12 +390,21 @@ export function applyImport(
   const serverNames = new Set([...db.servers.map((s) => s.name), ...book.serverNames]);
   const appNames = new Set([...db.apps.map((a) => a.name), ...book.appNames]);
   clients.forEach((client) => {
-    [client.app, client.server1, client.server2, client.server3, client.server4].forEach((value) => {
-      if (!value) return;
-      appNames.add(value);
-      serverNames.add(value);
+    if (client.app) appNames.add(client.app);
+    [client.server1, client.server2, client.server3, client.server4].forEach((value) => {
+      if (value) serverNames.add(value);
     });
   });
+  book.apps.forEach((app) => {
+    if (app.app) appNames.add(app.app);
+  });
+  const existingAccounts = db.accounts.map((account) => account.name);
+  const accountNames =
+    mode === "replace"
+      ? book.accountNames.length
+        ? book.accountNames
+        : existingAccounts
+      : [...new Set([...existingAccounts, ...book.accountNames])];
 
   return {
     ...db,
@@ -348,6 +417,7 @@ export function applyImport(
     servers: [...serverNames].map(
       (name) => db.servers.find((s) => s.name === name) ?? { id: uid(), name, created_at: now },
     ),
+    accounts: accountNames.map((name) => ({ name })),
     settings: { ...db.settings, lastPullAt: now, lastSavedAt: now },
   } satisfies Database;
 }

@@ -39,6 +39,7 @@ import {
   DropdownMenuTrigger,
   TooltipProvider,
 } from "@/components/ui";
+import { ApkUpdateDialog } from "@/components/ApkUpdateDialog";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { RemindersSheet } from "@/components/layout/RemindersSheet";
 import { toast } from "sonner";
@@ -50,7 +51,8 @@ import { CLIENT_TABS, dailyDue } from "@/lib/derive";
 import { cn } from "@/lib/utils";
 import { formatDateTime, currentMonth } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
-import { openDownload, useUpdateNotice } from "@/lib/updates";
+import { isInstalledApp, openDownload, useUpdateNotice } from "@/lib/updates";
+import { startApkUpdate } from "@/lib/apkUpdate";
 import { takePendingScroll } from "@/lib/origin";
 
 const NAV = [
@@ -132,11 +134,17 @@ export function AppShell() {
     };
   }, [loc.pathname, loc.search]);
 
-  /** Abre o download do APK no navegador do sistema. */
+  /** No app instalado baixa e abre o instalador dentro do próprio app; no navegador abre o download. */
   function installUpdate() {
-    const url = update.info?.apkUrl ?? update.info?.releaseUrl;
+    const info = update.info;
+    const url = info?.apkUrl ?? info?.releaseUrl;
     if (!url) {
       toast.error("O release novo ainda não tem APK anexado.");
+      return;
+    }
+    if (isInstalledApp() && info?.apkUrl) {
+      void startApkUpdate(info);
+      update.dismiss();
       return;
     }
     openDownload(url);
@@ -465,6 +473,9 @@ export function AppShell() {
           </div>
         </nav>
 
+        {/* Progresso e instalação da atualização (somente no app instalado) */}
+        <ApkUpdateDialog />
+
         {/* Aviso discreto de nova versão (somente no app instalado) */}
         {update.visible && update.info && (
           <div
@@ -481,7 +492,7 @@ export function AppShell() {
                   Nova versão {update.info.latest}
                 </p>
                 <p className="truncate text-[10.5px] leading-snug text-muted-foreground">
-                  Atualiza sem perder dados
+                  Baixa e instala pelo app
                 </p>
               </div>
               <Button size="sm" className="h-8 shrink-0 gap-1 px-2.5 text-[11px]" onClick={installUpdate}>

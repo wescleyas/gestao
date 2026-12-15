@@ -20,6 +20,7 @@ import {
   Input,
   PageHeader,
 } from "@/components/ui";
+import { AppCredentials } from "@/components/AppCredentials";
 import { PaymentHistory } from "@/features/payments/PaymentHistory";
 import { PaymentDialog } from "@/features/payments/PaymentDialog";
 import { ClientDialog } from "@/features/clients/ClientDialog";
@@ -275,9 +276,7 @@ export function SearchPage() {
                               <p className="min-w-0 flex-1 truncate text-xs font-semibold">{app.app ?? "—"}</p>
                               {app.principal && <Badge tone="accent">principal</Badge>}
                             </div>
-                            <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
-                              MAC {app.mac ?? "—"} · Chave {app.app_key ?? "—"}
-                            </p>
+                            <AppCredentials mac={app.mac} appKey={app.app_key} stacked className="mt-1.5" />
                           </li>
                         ))
                       ) : (

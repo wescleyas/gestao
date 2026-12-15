@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Copy, KeyRound, Pencil, Server, Wallet } from "lucide-react";
-import { toast } from "sonner";
+import { KeyRound, Pencil, Server, Wallet } from "lucide-react";
+import { AppCredentials } from "@/components/AppCredentials";
 import { Badge, Button, Sheet } from "@/components/ui";
 import type { Client } from "@/lib/types";
 import { brl, formatDateBR, toneClasses } from "@/lib/format";
@@ -19,7 +18,6 @@ export function ClientDetailSheet({
   onEdit: (client: Client) => void;
 }) {
   const db = useDatabase();
-  const [copied, setCopied] = useState<string | null>(null);
 
   if (!client) return null;
   const apps = clientAppRows(
@@ -27,17 +25,6 @@ export function ClientDetailSheet({
     db.clientApps.filter((app) => app.client_id === client.id),
   );
   const servers = clientServers(client);
-
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(value);
-      setTimeout(() => setCopied(null), 1500);
-      toast.success("Copiado.");
-    } catch {
-      toast.error("Não foi possível copiar.");
-    }
-  }
 
   return (
     <Sheet
@@ -115,29 +102,7 @@ export function ClientDetailSheet({
                     <p className="min-w-0 flex-1 truncate text-sm font-semibold">{app.app ?? "Sem aplicativo"}</p>
                     {app.principal && <Badge tone="accent">principal</Badge>}
                   </div>
-                  <dl className="mt-1.5 grid gap-1 text-[11px] sm:grid-cols-2">
-                    {[
-                      ["MAC", app.mac],
-                      ["Chave", app.app_key],
-                    ].map(([label, value]) => (
-                      <div key={label} className="flex min-w-0 items-center gap-1.5">
-                        <dt className="shrink-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          {label}
-                        </dt>
-                        <dd className="min-w-0 flex-1 truncate font-mono">{value ?? "—"}</dd>
-                        {value && (
-                          <button
-                            type="button"
-                            onClick={() => void copy(value)}
-                            className="shrink-0 text-muted-foreground hover:text-primary"
-                            aria-label={`Copiar ${label}`}
-                          >
-                            <Copy className={cn("h-3 w-3", copied === value && "text-success")} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </dl>
+                  <AppCredentials mac={app.mac} appKey={app.app_key} className="mt-2" />
                 </div>
               ))
             ) : (

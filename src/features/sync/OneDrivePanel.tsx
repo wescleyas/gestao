@@ -653,8 +653,10 @@ export function OneDrivePanel() {
               <p className="flex max-w-xl items-start gap-1.5 text-[10px] leading-relaxed text-muted-foreground">
                 <RefreshCw className="mt-0.5 h-3 w-3 shrink-0" />
                 O envio acontece logo após cada alteração (com pequeno debounce) e o app consulta a
-                planilha a cada 45 segundos para trazer edições feitas no OneDrive. Mantenha esta aba aberta
-                para a sincronização em tempo real.
+                planilha a cada 20 segundos para trazer edições feitas no OneDrive. Cada envio reescreve o
+                arquivo a partir do app: abas, colunas, catálogo (apps, servidores e contas), clientes e
+                pagamentos acompanham exatamente o que foi alterado aqui. Mantenha esta aba aberta para a
+                sincronização em tempo real.
               </p>
               <button
                 type="button"

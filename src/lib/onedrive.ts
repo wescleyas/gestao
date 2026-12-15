@@ -19,8 +19,8 @@ const PKCE_KEY = "gestao:onedrive:pkce";
 const AUTHORITY = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const SCOPES = "Files.ReadWrite offline_access";
-const POLL_MS = 45_000;
-const PUSH_DELAY = 1_500;
+const POLL_MS = 20_000;
+const PUSH_DELAY = 1_000;
 
 export const ONEDRIVE_REDIRECT_URI =
   typeof window === "undefined"
@@ -44,6 +44,8 @@ type Config = {
   knownRemoteModifiedAt: string | null;
   lastSyncAt: string | null;
   lastDirection: "pull" | "push" | "link" | null;
+  /** Há alteração local ainda não enviada (sobrevive a recarregar o app). */
+  pendingPush?: boolean;
   /** Conta Microsoft conectada, só para exibição. */
   account: string | null;
   /** Último erro de autenticação/link, guardado para não se perder na navegação. */
@@ -75,6 +77,7 @@ const emptyConfig: Config = {
   knownRemoteModifiedAt: null,
   lastSyncAt: null,
   lastDirection: null,
+  pendingPush: false,
   account: null,
   lastError: null,
   lastErrorAt: null,
@@ -128,12 +131,45 @@ function saveTokens(tokens: Tokens | null) {
 let config: Config = loadConfig();
 let connected = !!loadTokens();
 let busy = false;
-let dirty = false;
+let dirty = !!config.pendingPush;
 let phase: OneDriveState["phase"] = config.file && connected ? "ready" : "unlinked";
 let message: string | null = null;
 let applyingRemote = false;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
+let pushing = false;
+let queuedPush = false;
+/** Sobe a cada alteração real nos dados; evita que ajustes internos disparem envio. */
+let dataVersion = 0;
+
+type DataRefs = Pick<
+  ReturnType<typeof getDatabase>,
+  "clients" | "clientApps" | "payments" | "apps" | "servers" | "accounts"
+>;
+
+function refsOf(db: ReturnType<typeof getDatabase>): DataRefs {
+  return {
+    clients: db.clients,
+    clientApps: db.clientApps,
+    payments: db.payments,
+    apps: db.apps,
+    servers: db.servers,
+    accounts: db.accounts,
+  };
+}
+
+function sameRefs(a: DataRefs, b: DataRefs) {
+  return (
+    a.clients === b.clients &&
+    a.clientApps === b.clientApps &&
+    a.payments === b.payments &&
+    a.apps === b.apps &&
+    a.servers === b.servers &&
+    a.accounts === b.accounts
+  );
+}
+
+let lastSeen: DataRefs = refsOf(getDatabase());
 
 const listeners = new Set<() => void>();
 let snapshot: OneDriveState = buildSnapshot();
@@ -676,7 +712,18 @@ async function fetchRemoteFile(file: OneDriveFile) {
 async function pull(reason: "link" | "pull" | "external") {
   if (!config.file) return;
   const file = config.file;
+  const versionAtStart = dataVersion;
   const book = await fetchRemoteFile(file);
+  // Se o app mudou enquanto a planilha era baixada, a alteração local vence
+  // e é enviada em seguida — o trabalho do usuário não é sobrescrito.
+  if (dataVersion !== versionAtStart) {
+    dirty = true;
+    config = { ...config, pendingPush: true };
+    persistConfig();
+    emit();
+    schedulePush();
+    return;
+  }
   const next = applyImport(getDatabase(), book, "replace", true);
   applyingRemote = true;
   try {
@@ -691,6 +738,7 @@ async function pull(reason: "link" | "pull" | "external") {
       knownRemoteModifiedAt: file.remoteModifiedAt,
       lastSyncAt: new Date().toISOString(),
       lastDirection: reason === "link" ? "link" : "pull",
+      pendingPush: false,
     };
     dirty = false;
     persistConfig();
@@ -711,9 +759,16 @@ async function push() {
     clearTimeout(pushTimer);
     pushTimer = null;
   }
+  if (pushing) {
+    queuedPush = true;
+    return;
+  }
+  pushing = true;
   const file = config.file;
+  const versionAtStart = dataVersion;
   const blob = exportWorkbook(getDatabase());
   if (blob.size > 4 * 1024 * 1024) {
+    pushing = false;
     fail(new Error("A planilha passou de 4 MB. Gere um backup e reduza o histórico para continuar."));
   }
   busy = true;
@@ -726,7 +781,19 @@ async function push() {
       },
       body: blob,
     });
-    const item = (await response.json().catch(() => null)) as GraphDriveItem | null;
+    let item = (await response.json().catch(() => null)) as GraphDriveItem | null;
+    if (!item?.lastModifiedDateTime) {
+      try {
+        const meta = await graph(
+          itemPath(file, "?$select=id,name,webUrl,size,lastModifiedDateTime,parentReference"),
+        );
+        item = (await meta.json()) as GraphDriveItem;
+      } catch {
+        /* mantém o item anterior; o próximo ciclo confere o arquivo */
+      }
+    }
+    const stillDirty = dataVersion !== versionAtStart;
+    dirty = stillDirty;
     config = {
       ...config,
       file: item?.lastModifiedDateTime
@@ -735,17 +802,30 @@ async function push() {
       knownRemoteModifiedAt: item?.lastModifiedDateTime ?? file.remoteModifiedAt,
       lastSyncAt: new Date().toISOString(),
       lastDirection: "push",
+      pendingPush: stillDirty,
     };
-    dirty = false;
     persistConfig();
     updateSettings({ fileName: file.name, lastPushAt: new Date().toISOString() });
     setPhase("ready", "Planilha do OneDrive atualizada.");
+    if (stillDirty) queuedPush = true;
   } catch (caught) {
+    dirty = true;
+    config = { ...config, pendingPush: true };
+    persistConfig();
     busy = false;
+    pushing = false;
+    queuedPush = false;
     fail(caught);
   } finally {
+    pushing = false;
     busy = false;
     emit();
+    if (queuedPush && dirty && config.autoSync) {
+      queuedPush = false;
+      schedulePush();
+    } else {
+      queuedPush = false;
+    }
   }
 }
 
@@ -839,6 +919,8 @@ export function disconnectOneDrive(removeTokens = true) {
     message = "Planilha desvinculada.";
   }
   dirty = false;
+  config = { ...config, pendingPush: false };
+  persistConfig();
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
   emit();
@@ -856,6 +938,7 @@ function ensurePolling() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) void pollRemote();
   });
+  window.addEventListener("focus", () => void pollRemote());
 }
 
 function schedulePollSoon() {
@@ -898,13 +981,22 @@ async function pollRemote() {
 /* ------------------------------------------------- mudanças locais */
 
 subscribeDatabase(() => {
+  const db = getDatabase();
+  const refs = refsOf(db);
+  const changed = !sameRefs(lastSeen, refs);
+  lastSeen = refs;
   if (applyingRemote || !config.file) return;
+  if (!changed) return;
+  dataVersion += 1;
   dirty = true;
+  config = { ...config, pendingPush: true };
+  persistConfig();
   emit();
   schedulePush();
 });
 
 if (typeof window !== "undefined" && config.file && connected) {
   ensurePolling();
-  schedulePollSoon();
+  if (dirty) schedulePush();
+  else schedulePollSoon();
 }

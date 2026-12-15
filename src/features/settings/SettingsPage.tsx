@@ -34,6 +34,7 @@ import {
   checkForUpdate,
   type UpdateInfo,
 } from "@/lib/appUpdate";
+import { isApkUpdateSupported, startApkUpdate, useApkUpdate } from "@/lib/apkUpdate";
 import { cn } from "@/lib/utils";
 
 const COMFORT_KEY = "gestao:reading-comfort";
@@ -51,6 +52,7 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [checking, setChecking] = useState(false);
+  const apkUpdate = useApkUpdate();
 
   async function verifyUpdate() {
     setChecking(true);
@@ -276,7 +278,7 @@ export function SettingsPage() {
                 {update.error
                   ? update.error
                   : update.hasUpdate
-                    ? `Nova versão ${update.latest} disponível — baixe e instale por cima da atual.`
+                    ? `Nova versão ${update.latest} disponível — baixe e instale pelo próprio app.`
                     : `Você está na versão mais recente${update.latest ? ` (${update.latest})` : ""}.`}
               </p>
             )}
@@ -287,13 +289,28 @@ export function SettingsPage() {
 
           {update?.hasUpdate && (
             <div className="flex flex-wrap gap-1.5">
-              {update.apkUrl && (
-                <a href={update.apkUrl} target="_blank" rel="noopener noreferrer">
-                  <Button size="sm" className="h-8 text-xs">
-                    <Download className="h-3.5 w-3.5" /> Baixar APK
+              {update.apkUrl &&
+                (isApkUpdateSupported() ? (
+                  <Button
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => void startApkUpdate(update)}
+                    disabled={apkUpdate.phase === "downloading" || apkUpdate.phase === "installing"}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {apkUpdate.phase === "downloading"
+                      ? `Baixando ${apkUpdate.percent}%`
+                      : apkUpdate.phase === "installing"
+                        ? "Instalador aberto"
+                        : "Atualizar app"}
                   </Button>
-                </a>
-              )}
+                ) : (
+                  <a href={update.apkUrl} target="_blank" rel="noopener noreferrer">
+                    <Button size="sm" className="h-8 text-xs">
+                      <Download className="h-3.5 w-3.5" /> Baixar APK
+                    </Button>
+                  </a>
+                ))}
               {update.releaseUrl && (
                 <a href={update.releaseUrl} target="_blank" rel="noopener noreferrer">
                   <Button variant="outline" size="sm" className="h-8 text-xs">
@@ -330,9 +347,10 @@ export function SettingsPage() {
           </div>
 
           <p className="text-[10px] leading-relaxed text-muted-foreground">
-            No celular, o APK é atualizado baixando a nova versão e instalando sobre a anterior — os
-            dados locais são preservados. A carteira acompanha a conta na nuvem: entre com o mesmo
-            e-mail no computador e no celular para ver tudo igual.
+            No celular, a nova versão é baixada e instalada pelo próprio app: toque em Atualizar app,
+            acompanhe o progresso e confirme na janela do Android (na primeira vez o sistema pede para
+            permitir instalar apps desta fonte). Os dados locais são preservados. A carteira acompanha
+            a conta na nuvem: entre com o mesmo e-mail no computador e no celular para ver tudo igual.
           </p>
         </Card>
       </div>
