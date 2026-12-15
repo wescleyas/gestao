@@ -30,7 +30,6 @@ import { CLIENT_TABS, dueDate, indexMonth, isPaymentOverdue } from "@/lib/derive
 import {
   brl,
   currentMonth,
-  dateInputFormat,
   monthLabel,
   shiftMonth,
   todayISO,
@@ -39,6 +38,13 @@ import {
 import type { Client, PaymentStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { returnToOrigin } from "@/lib/origin";
+import {
+  togglePaymentSort,
+  updatePaymentFilters,
+  usePaymentFilters,
+  type PaymentSortKey,
+  type PaymentTableState,
+} from "@/lib/paymentFilters";
 
 export function PaymentsPage() {
   const db = useDatabase();
@@ -50,11 +56,8 @@ export function PaymentsPage() {
   const from = params.get("from");
   const shortcut = params.get("shortcut") as "pending" | "today" | "tomorrow" | "progress" | null;
   const date = params.get("date") ?? todayISO();
-  const status = (params.get("status") as PaymentStatus | "all" | null) ?? "all";
-  const sort = (params.get("sort") as "name" | "due_day" | "value" | null) ?? "due_day";
-  const dir = (params.get("dir") as "asc" | "desc" | null) ?? "asc";
+  const { query, status, sort, dir } = usePaymentFilters(tab);
 
-  const [query, setQuery] = useState("");
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -112,6 +115,28 @@ export function PaymentsPage() {
 
   useEffect(() => setPicked(new Set()), [tab, month, status, shortcut]);
 
+  /**
+   * Links rápidos (Início, relatórios) trazem situação/ordenação na URL.
+   * O valor entra nos filtros da carteira e sai da URL, para o filtro
+   * continuar valendo nas próximas visitas.
+   */
+  const statusParam = params.get("status");
+  const sortParam = params.get("sort");
+  const dirParam = params.get("dir");
+  useEffect(() => {
+    if (!statusParam && !sortParam && !dirParam) return;
+    const patch: Partial<PaymentTableState> = {};
+    if (statusParam === "pending" || statusParam === "paid" || statusParam === "inactive") patch.status = statusParam;
+    if (statusParam === "all") patch.status = "all";
+    if (sortParam === "name" || sortParam === "due_day" || sortParam === "value") patch.sort = sortParam;
+    if (dirParam === "asc" || dirParam === "desc") patch.dir = dirParam;
+    if (Object.keys(patch).length) updatePaymentFilters(tab, patch);
+    const next = new URLSearchParams(params);
+    ["status", "sort", "dir"].forEach((key) => next.delete(key));
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusParam, sortParam, dirParam]);
+
   const received = referencePayments
     .filter((payment) => shortcut || payment.client_tab === tab)
     .reduce((sum, payment) => sum + payment.amount, 0);
@@ -138,8 +163,7 @@ export function PaymentsPage() {
     setParams(next, { replace: true });
   };
 
-  const sortBy = (key: "name" | "due_day" | "value") =>
-    setParam({ sort: key, dir: sort === key && dir !== "desc" ? "desc" : "asc" });
+  const sortBy = (key: PaymentSortKey) => togglePaymentSort(tab, key);
 
   /** Fecha o pagamento e, se veio de outro painel, volta para o mesmo ponto. */
   const closeSelectedClient = () => {
@@ -271,30 +295,33 @@ export function PaymentsPage() {
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 border-b p-3 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
+          <div className="relative min-w-0 sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => updatePaymentFilters(tab, { query: event.target.value })}
               placeholder="Buscar cliente por nome…"
               className="h-9 pl-9"
               aria-label="Buscar cliente"
             />
           </div>
-          <div className="flex rounded-lg border bg-surface p-0.5">
+          <div className="flex flex-wrap items-center gap-0.5 rounded-lg border bg-surface p-0.5">
             {(
               [
                 ["all", "Todos", counts.all],
-                ["pending", "Pendentes", counts.pending],
+                ["pending", "Pend", counts.pending],
                 ["paid", "Pagos", counts.paid],
                 ["inactive", "Inativos", counts.inactive],
               ] as const
             ).map(([key, label, count]) => (
               <button
                 key={key}
-                onClick={() => setParam({ status: key === "all" ? null : key, shortcut: null })}
+                onClick={() => {
+                  updatePaymentFilters(tab, { status: key });
+                  if (shortcut) setParam({ shortcut: null, date: null });
+                }}
                 className={cn(
-                  "rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors",
+                  "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
                   status === key && !shortcut ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -347,48 +374,21 @@ export function PaymentsPage() {
                   onClick={() => setSelectedClient(client)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <span className="flex items-start justify-between gap-2">
+                  <span className="flex items-center justify-between gap-2">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{client.name}</span>
                       <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                        {client.tab} · vence dia {client.due_day ?? "—"}
+                        Dia {client.due_day ?? "—"}
+                        {overdue ? " · em atraso" : ""}
                       </span>
                     </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-sm font-bold tabular-nums">
-                        {brl(payment?.amount ?? client.value)}
-                      </span>
-                      <span className="block text-[10px] text-muted-foreground">
-                        {payment ? payment.account : "pendente"}
-                      </span>
+                    <span className="shrink-0 text-sm font-bold tabular-nums">
+                      {brl(payment?.amount ?? client.value)}
                     </span>
-                  </span>
-                  <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {overdue && <Badge tone="danger">em atraso</Badge>}
-                    {payment && (
-                      <Badge tone="success">
-                        pago {payment.received_on ? dateInputFormat(payment.received_on) : ""}
-                      </Badge>
-                    )}
-                    {state === "inactive" && <Badge tone="neutral">inativo</Badge>}
                   </span>
                 </button>
                 <div className="shrink-0 self-center">
-                  {state === "inactive" ? (
-                    <Badge tone="neutral">—</Badge>
-                  ) : state === "paid" ? (
-                    <Badge tone="success">
-                      <Check className="h-3 w-3" /> pago
-                    </Badge>
-                  ) : (
-                    <Button
-                      size="sm"
-                      className={cn("h-8 text-xs", overdue && "bg-warning text-amber-950 hover:bg-warning/90")}
-                      onClick={() => setSelectedClient(client)}
-                    >
-                      <Wallet className="h-3 w-3" /> Receber
-                    </Button>
-                  )}
+                  <SituationControl state={state} overdue={overdue} onOpen={() => setSelectedClient(client)} />
                 </div>
               </li>
             );
@@ -396,14 +396,13 @@ export function PaymentsPage() {
         </ul>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="data-table w-full min-w-[42rem] table-fixed text-sm">
+          <table className="data-table w-full min-w-[38rem] table-fixed text-sm">
             <colgroup>
               <col className="w-11" />
-              <col className="w-[36%]" />
-              <col className="w-[8%]" />
-              <col className="w-[14%]" />
+              <col className="w-[52%]" />
+              <col className="w-[12%]" />
               <col className="w-[18%]" />
-              <col className="w-[16%]" />
+              <col className="w-[18%]" />
             </colgroup>
             <thead className="bg-muted/80">
               <tr className="h-9 text-[10px] uppercase tracking-wider">
@@ -432,8 +431,7 @@ export function PaymentsPage() {
                     Valor {sortIcon("value")}
                   </button>
                 </th>
-                <th className="text-left">Conta</th>
-                <th className="text-right">Pagamento</th>
+                <th className="text-right">Situação</th>
               </tr>
             </thead>
             <tbody>
@@ -472,10 +470,9 @@ export function PaymentsPage() {
                         </span>
                         <span className="min-w-0">
                           <span className="block truncate text-[13px] font-semibold">{client.name}</span>
-                          <span className="block truncate text-[10px] text-muted-foreground">
-                            {client.tab}
-                            {overdue ? " · em atraso" : ""}
-                          </span>
+                          {overdue && (
+                            <span className="block truncate text-[10px] text-danger">em atraso</span>
+                          )}
                         </span>
                       </button>
                     </td>
@@ -490,36 +487,9 @@ export function PaymentsPage() {
                       </span>
                     </td>
                     <td className="text-right text-xs font-semibold tabular-nums">{brl(payment?.amount ?? client.value)}</td>
-                    <td className="min-w-0">
-                      {payment ? (
-                        <Badge tone={payment.account === "PicPay" ? "success" : "info"}>{payment.account}</Badge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
                     <td>
-                      <div className="flex items-center justify-end gap-1.5">
-                        {state === "inactive" ? (
-                          <Badge tone="neutral">Inativo</Badge>
-                        ) : state === "paid" ? (
-                          <button
-                            onClick={() => setSelectedClient(client)}
-                            className="inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-[11px] font-semibold text-success ring-1 ring-inset ring-success/25 hover:bg-success/15"
-                          >
-                            <Check className="h-3 w-3" /> Pago
-                          </button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            className={cn("h-7 text-[11px]", overdue && "bg-warning text-amber-950 hover:bg-warning/90")}
-                            onClick={() => setSelectedClient(client)}
-                          >
-                            <Wallet className="h-3 w-3" /> Receber
-                          </Button>
-                        )}
-                        <span className="hidden text-[10px] text-muted-foreground xl:inline">
-                          {payment ? dateInputFormat(payment.received_on) : ""}
-                        </span>
+                      <div className="flex items-center justify-end">
+                        <SituationControl state={state} overdue={overdue} onOpen={() => setSelectedClient(client)} />
                       </div>
                     </td>
                   </tr>
@@ -540,8 +510,7 @@ export function PaymentsPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setQuery("");
-                    setParam({ status: null });
+                    updatePaymentFilters(tab, { query: "", status: "all" });
                   }}
                 >
                   Limpar filtros
@@ -580,5 +549,43 @@ export function PaymentsPage() {
         />
       )}
     </div>
+  );
+}
+
+/** Situação na tabela: Pago, Pend. (abre o pagamento) ou Inativo. */
+function SituationControl({
+  state,
+  overdue,
+  onOpen,
+}: {
+  state: PaymentStatus;
+  overdue: boolean;
+  onOpen: () => void;
+}) {
+  if (state === "inactive") return <Badge tone="neutral">Inativo</Badge>;
+  if (state === "paid") {
+    return (
+      <button
+        onClick={onOpen}
+        title="Pagamento registrado"
+        className="inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-[11px] font-semibold text-success ring-1 ring-inset ring-success/25 transition-colors hover:bg-success/15"
+      >
+        <Check className="h-3 w-3" /> Pago
+      </button>
+    );
+  }
+  return (
+    <button
+      onClick={onOpen}
+      title={overdue ? "Em atraso · registrar pagamento" : "Registrar pagamento"}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset transition-colors",
+        overdue
+          ? "bg-warning/15 text-warning ring-warning/30 hover:bg-warning/25"
+          : "bg-muted text-muted-foreground ring-border hover:bg-muted/70 hover:text-foreground",
+      )}
+    >
+      <Clock3 className="h-3 w-3" /> Pend.
+    </button>
   );
 }

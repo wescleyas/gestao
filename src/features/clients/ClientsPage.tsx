@@ -7,7 +7,6 @@ import {
   Check,
   ChevronDown,
   Filter,
-  KeyRound,
   MoreVertical,
   Pencil,
   Plus,
@@ -37,6 +36,7 @@ import {
 } from "@/components/ui";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { ClientDetailSheet } from "@/features/clients/ClientDetailSheet";
+import { ServerChip } from "@/components/ServerChip";
 import {
   CLIENT_TABS,
   clientAppRows,
@@ -56,7 +56,7 @@ export function ClientsPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "Clientes";
   const focus = params.get("focus");
-  const { query, apps, server, status, sort } = useClientFilters();
+  const { query, apps, server, status, sort } = useClientFilters(tab);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Client | "new" | null>(null);
   const [detail, setDetail] = useState<Client | null>(null);
@@ -120,12 +120,19 @@ export function ClientsPage() {
   const revenue = tabClients.reduce((sum, client) => sum + client.value, 0);
 
   const appOptions = useMemo(() => {
-    const set = new Set<string>(db.apps.map((app) => app.name));
+    const set = new Set<string>();
     tabClients.forEach((client) => client.app && set.add(client.app));
     return [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [db.apps, tabClients]);
+  }, [tabClients]);
 
-  const toggleSort = (key: SortKey) => toggleClientSort(key);
+  /** Servidores que realmente aparecem nesta carteira. */
+  const walletServers = useMemo(() => {
+    const set = new Set<string>();
+    tabClients.forEach((client) => clientServers(client).forEach((name) => set.add(name)));
+    return [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [tabClients]);
+
+  const toggleSort = (key: SortKey) => toggleClientSort(tab, key);
 
   const sortIcon = (key: SortKey) =>
     sort.key !== key ? (
@@ -162,7 +169,7 @@ export function ClientsPage() {
   const filtersActive = !!query || apps.length > 0 || !!server || status !== "all";
 
   function clearFilters() {
-    clearClientFilters();
+    clearClientFilters(tab);
   }
 
   return (
@@ -226,22 +233,45 @@ export function ClientsPage() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-2 border-b p-3 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(event) => updateClientFilters({ query: event.target.value })}
-              placeholder="Buscar por nome, app, MAC, chave ou servidor…"
-              className="h-9 pl-9"
-              aria-label="Buscar clientes"
-            />
+        <div className="flex flex-col gap-2 border-b p-3">
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(event) => updateClientFilters(tab, { query: event.target.value })}
+                placeholder="Buscar por nome, app, MAC, chave ou servidor…"
+                className="h-9 pl-9"
+                aria-label="Buscar clientes"
+              />
+            </div>
+            <div className="flex shrink-0 rounded-lg border bg-surface p-0.5">
+              {(
+                [
+                  ["all", "Todos"],
+                  ["active", "Ativos"],
+                  ["inactive", "Inativos"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => updateClientFilters(tab, { status: key })}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+                    status === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
+
           <div className="flex flex-wrap items-center gap-1.5">
             <Popover
               align="end"
               trigger={
-                <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                <Button variant="outline" size="sm" className="h-9 gap-1.5 px-2.5">
                   <Filter className="h-3.5 w-3.5" />
                   Apps
                   {apps.length > 0 && <Badge tone="primary">{apps.length}</Badge>}
@@ -259,7 +289,7 @@ export function ClientsPage() {
                     <Checkbox
                       checked={apps.includes(app)}
                       onChange={() =>
-                        updateClientFilters({
+                        updateClientFilters(tab, {
                           apps: apps.includes(app)
                             ? apps.filter((item) => item !== app)
                             : [...apps, app],
@@ -277,41 +307,20 @@ export function ClientsPage() {
 
             <InputSelect
               aria-label="Filtrar por servidor"
-              className="h-9 w-40 text-xs"
+              className="h-9 w-32 text-xs"
               value={server}
-              onChange={(event) => updateClientFilters({ server: event.target.value })}
+              onChange={(event) => updateClientFilters(tab, { server: event.target.value })}
             >
-              <option value="">Todos os servidores</option>
-              {db.servers.map((item) => (
-                <option key={item.id} value={item.name}>
-                  {item.name}
+              <option value="">Servidores</option>
+              {walletServers.map((name) => (
+                <option key={name} value={name}>
+                  {name}
                 </option>
               ))}
             </InputSelect>
 
-            <div className="flex rounded-lg border bg-surface p-0.5">
-              {(
-                [
-                  ["all", "Todos"],
-                  ["active", "Ativos"],
-                  ["inactive", "Inativos"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  onClick={() => updateClientFilters({ status: key })}
-                  className={cn(
-                    "rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
-                    status === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
             {filtersActive && (
-              <Button variant="ghost" size="sm" className="h-9" onClick={clearFilters}>
+              <Button variant="ghost" size="sm" className="ml-auto h-9" onClick={clearFilters}>
                 <RotateCcw className="h-3.5 w-3.5" /> Limpar
               </Button>
             )}
@@ -380,17 +389,9 @@ export function ClientsPage() {
                         {apps.length > 1 ? ` +${apps.length - 1}` : ""}
                       </span>
                       {servers.length > 0 && (
-                        <span className="mt-1 flex flex-wrap gap-1">
+                        <span className="mt-1 flex flex-wrap items-center gap-1">
                           {servers.map((server) => (
-                            <span
-                              key={server}
-                              className={cn(
-                                "max-w-[9rem] truncate rounded border px-1.5 py-0.5 text-[10px] font-medium",
-                                toneClasses(server),
-                              )}
-                            >
-                              {server}
-                            </span>
+                            <ServerChip key={server} name={server} className="h-5 w-5 text-[9px]" />
                           ))}
                         </span>
                       )}
@@ -404,20 +405,28 @@ export function ClientsPage() {
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-end gap-1 border-t border-border/50 pt-1.5">
-                  <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setDetail(client)}>
-                    <KeyRound className="h-3.5 w-3.5" /> Códigos
-                  </Button>
-                  <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setEditing(client)}>
-                    <Pencil className="h-3.5 w-3.5" /> Editar
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 text-xs text-danger hover:bg-danger/10 hover:text-danger"
-                    onClick={() => remove([client])}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Excluir
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Ações rápidas de ${client.name}`}
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem onSelect={() => setEditing(client)}>
+                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" /> Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => remove([client])}
+                        className="text-danger data-[highlighted]:bg-danger/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Excluir
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </li>
             );
@@ -428,12 +437,12 @@ export function ClientsPage() {
           <table className="data-table pairs w-full min-w-[46rem] table-fixed text-sm">
             <colgroup>
               <col className="w-11" />
-              <col className="w-[26%]" />
-              <col className="w-[5.5%]" />
-              <col className="w-[10%]" />
+              <col className="w-[25%]" />
+              <col className="w-[6%]" />
+              <col className="w-[16%]" />
+              <col className="w-[18%]" />
               <col className="w-[13%]" />
-              <col className="w-[23%]" />
-              <col className="w-[8%]" />
+              <col className="w-[10%]" />
               <col className="w-12" />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
@@ -457,9 +466,9 @@ export function ClientsPage() {
                     Dia {sortIcon("due_day")}
                   </button>
                 </th>
-                <th className="text-right">Valor</th>
-                <th className="text-left">Aplicativo</th>
                 <th className="text-left">Servidores</th>
+                <th className="text-left">Aplicativo</th>
+                <th className="text-right">Valor</th>
                 <th className="text-center">Situação</th>
                 <th className="text-right">
                   <span className="sr-only">Ações rápidas</span>
@@ -519,7 +528,15 @@ export function ClientsPage() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
+                    <td>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {servers.length ? (
+                          servers.map((item) => <ServerChip key={item} name={item} />)
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </div>
+                    </td>
                     <td className="min-w-0">
                       {client.app ? (
                         <button
@@ -533,25 +550,7 @@ export function ClientsPage() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td>
-                      <div className="flex flex-wrap gap-1">
-                        {servers.length ? (
-                          servers.map((item) => (
-                            <span
-                              key={item}
-                              className={cn(
-                                "max-w-[8rem] truncate rounded border px-1.5 py-0.5 text-[10px] font-medium",
-                                toneClasses(item),
-                              )}
-                            >
-                              {item}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </div>
-                    </td>
+                    <td className="text-right text-xs font-semibold tabular-nums">{brl(client.value)}</td>
                     <td className="text-center">
                       <Badge tone={client.due_day ? "success" : "neutral"}>
                         {client.due_day ? "Ativo" : "Inativo"}

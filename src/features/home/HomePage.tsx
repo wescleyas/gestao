@@ -25,20 +25,20 @@ import {
   Progress,
 } from "@/components/ui";
 import { BatchPaymentDialog } from "@/features/payments/BatchPaymentDialog";
+import { PaymentDialog } from "@/features/payments/PaymentDialog";
 import { useDatabase } from "@/lib/store";
 import { useSession } from "@/lib/auth";
 import {
   CLIENT_TABS,
   dailyDue,
+  indexMonth,
   monthProgress,
   monthlyComparison,
   paymentInsights,
-  receiptDate,
 } from "@/lib/derive";
 import { brl, currentMonth, greeting, monthLabel, monthShort, toneClasses } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Client } from "@/lib/types";
-import { rememberOrigin } from "@/lib/origin";
 
 export function HomePage() {
   const db = useDatabase();
@@ -56,15 +56,7 @@ export function HomePage() {
   const due = useMemo(() => dailyDue(db.clients, db.payments), [db.clients, db.payments]);
   const comparison = monthlyComparison(report.monthly);
   const last6 = report.monthly.slice(-6);
-  const recentPayments = useMemo(
-    () => [...db.payments].sort((a, b) => b.paid_at.localeCompare(a.paid_at)).slice(0, 6),
-    [db.payments],
-  );
   const activeClients = db.clients.filter((client) => client.due_day != null);
-  const topClients = useMemo(
-    () => [...activeClients].sort((a, b) => b.value - a.value).slice(0, 5),
-    [activeClients],
-  );
 
   const todayTotal = due.today.reduce((sum, client) => sum + client.value, 0);
   const tomorrowTotal = due.tomorrow.reduce((sum, client) => sum + client.value, 0);
@@ -372,68 +364,6 @@ export function HomePage() {
           empty="Nenhum vencimento amanhã"
         />
       </div>
-
-      {/* Recentes + top clientes */}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Card className="p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-display text-sm font-bold">Recebimentos recentes</h2>
-            <Link to={`/pagamentos?month=${month}`} className="text-[11px] font-semibold text-primary hover:underline">
-              Pagamentos
-            </Link>
-          </div>
-          <ul className="divide-y divide-border/60">
-            {recentPayments.map((payment) => (
-              <li key={payment.id} className="flex items-center gap-2.5 py-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-success/10 text-success">
-                  <Check className="h-3.5 w-3.5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold">{payment.client_name}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {payment.client_tab} · {payment.account}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs font-bold tabular-nums">{brl(payment.amount)}</p>
-                  <p className="text-[10px] text-muted-foreground">{receiptDate(payment).slice(5).split("-").reverse().join("/")}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card className="p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-display text-sm font-bold">Maiores mensalidades</h2>
-            <Link to="/clientes" className="text-[11px] font-semibold text-primary hover:underline">
-              Cadastro
-            </Link>
-          </div>
-          <ul className="divide-y divide-border/60">
-            {topClients.map((client, index) => (
-              <li key={client.id} className="flex items-center gap-2.5 py-2">
-                <span className="w-3 text-[10px] font-bold text-muted-foreground">{index + 1}</span>
-                <span
-                  className={cn(
-                    "grid h-7 w-7 shrink-0 place-items-center rounded-lg border text-[10px] font-bold",
-                    toneClasses(client.name),
-                  )}
-                >
-                  {client.name.slice(0, 1)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold">{client.name}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {client.tab} · dia {client.due_day}
-                  </p>
-                </div>
-                <p className="text-xs font-bold tabular-nums">{brl(client.value)}</p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
     </div>
   );
 }
@@ -487,6 +417,10 @@ function DueList({
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const [paying, setPaying] = useState<Client | null>(null);
+  const db = useDatabase();
+  const accounts = db.accounts.map((account) => account.name);
+  const index = useMemo(() => indexMonth(db.payments, month), [db.payments, month]);
   const chosen = list.filter((client) => picked.has(client.id));
   const all = list.length > 0 && chosen.length === list.length;
 
@@ -544,10 +478,10 @@ function DueList({
                   })
                 }
               />
-              <Link
-                to={`/pagamentos?tab=${encodeURIComponent(client.tab)}&month=${month}&focus=${client.id}&from=inicio`}
-                onClick={() => rememberOrigin("inicio")}
-                className="flex min-w-0 flex-1 items-center gap-2"
+              <button
+                type="button"
+                onClick={() => setPaying(client)}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
               >
                 <span
                   className={cn(
@@ -560,7 +494,7 @@ function DueList({
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">{client.name}</span>
                 <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:inline">{client.tab}</span>
                 <span className="shrink-0 text-xs font-semibold tabular-nums">{brl(client.value)}</span>
-              </Link>
+              </button>
             </li>
           ))}
         </ul>
@@ -575,6 +509,16 @@ function DueList({
             setPicked(new Set());
             setConfirming(false);
           }}
+        />
+      )}
+
+      {paying && (
+        <PaymentDialog
+          client={paying}
+          month={month}
+          payment={index.byClient.get(paying.id)}
+          accounts={accounts}
+          onClose={() => setPaying(null)}
         />
       )}
     </Card>

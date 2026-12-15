@@ -64,9 +64,9 @@ export function ClientDialog({
     const list: string[] = [];
     const name = form.name.trim().toLowerCase();
     if (name && db.clients.some((row) => row.tab === form.tab && row.name.toLowerCase() === name && row.id !== client?.id))
-      list.push("JÃ¡ existe um cliente com esse nome nesta carteira.");
+      list.push("Já existe um cliente com esse nome nesta carteira.");
     if (!form.due_day) list.push("Sem dia de vencimento o cliente fica marcado como inativo.");
-    if (!form.value.trim()) list.push("Informe a mensalidade para os relatÃ³rios ficarem completos.");
+    if (!form.value.trim()) list.push("Informe a mensalidade para os relatórios ficarem completos.");
     if (![form.server1, form.server2, form.server3, form.server4].some(Boolean))
       list.push("Nenhum servidor vinculado.");
     return list;
@@ -80,7 +80,7 @@ export function ClientDialog({
     if (day != null && (!Number.isInteger(day) || day < 1 || day > 31))
       return setError("O dia de vencimento deve estar entre 1 e 31.");
     const value = form.value.trim() ? parseMoney(form.value) : 0;
-    if (value === null) return setError("Informe um valor de mensalidade vÃ¡lido.");
+    if (value === null) return setError("Informe um valor de mensalidade válido.");
     saveClient(
       {
         ...(client ? { id: client.id } : {}),
@@ -115,7 +115,7 @@ export function ClientDialog({
             {client ? "Editar cliente" : "Novo cliente"}
           </DialogTitle>
           <p className="text-xs text-muted-foreground">
-            Dados cadastrais, servidores e aplicativos com cÃ³digos de acesso.
+            Dados cadastrais, servidores e aplicativos com códigos de acesso.
           </p>
         </DialogHeader>
 
@@ -144,8 +144,8 @@ export function ClientDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-[3.75rem_minmax(0,1fr)_5.75rem] gap-2">
-            <div className="space-y-1">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="min-w-0 space-y-1">
               <Label htmlFor="client-day">Dia</Label>
               <Input
                 id="client-day"
@@ -154,7 +154,7 @@ export function ClientDialog({
                 max={31}
                 value={form.due_day}
                 onChange={set("due_day")}
-                placeholder="â€”"
+                placeholder="—"
                 className="px-2 text-center"
               />
             </div>
@@ -168,8 +168,8 @@ export function ClientDialog({
                 placeholder="0,00"
               />
             </div>
-            <div className="space-y-1">
-              <Label>SituaÃ§Ã£o</Label>
+            <div className="min-w-0 space-y-1">
+              <Label>Situação</Label>
               <div className="flex h-10 items-center">
                 <Badge tone={form.due_day ? "success" : "neutral"}>
                   {form.due_day ? "Ativo" : "Inativo"}
@@ -199,7 +199,7 @@ export function ClientDialog({
                       onChange={set(key)}
                       className="w-full"
                     >
-                      <option value="">â€”</option>
+                      <option value="">—</option>
                       {form[key] && !options.includes(form[key]) && <option value={form[key]}>{form[key]}</option>}
                       {options.map((name) => (
                         <option key={name} value={name}>
@@ -214,20 +214,21 @@ export function ClientDialog({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="client-notes">ObservaÃ§Ã£o</Label>
+            <Label htmlFor="client-notes">Observação</Label>
             <Textarea
               id="client-notes"
-              rows={2}
+              rows={1}
               maxLength={500}
               value={form.notes}
               onChange={set("notes")}
-              placeholder="CombinaÃ§Ãµes, preferÃªncias de contatoâ€¦"
+              placeholder="Combinações, preferências de contato…"
+              className="min-h-10 resize-none py-2 leading-5"
             />
           </div>
 
           <section className="space-y-2 rounded-xl border bg-muted/20 p-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold">Apps e cÃ³digos</h3>
+              <h3 className="font-display text-sm font-bold">Apps e códigos</h3>
               <Button
                 type="button"
                 variant="outline"
@@ -300,7 +301,7 @@ export function ClientDialog({
                         <Trash2 className="h-3.5 w-3.5 text-danger" />
                       </Button>
                     </div>
-                    <div className="mt-1.5 grid gap-1.5 pl-8 sm:grid-cols-2">
+                    <div className="mt-2.5 grid gap-2.5 pl-8 sm:grid-cols-2">
                       <div className="flex items-center gap-2">
                         <span className="w-12 shrink-0 text-left text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                           MAC
@@ -356,7 +357,7 @@ export function ClientDialog({
               Cancelar
             </Button>
             <Button type="submit" className="flex-1">
-              <Check className="h-4 w-4" /> Salvar cliente
+              <Check className="h-4 w-4" /> Salvar
             </Button>
           </div>
         </form>

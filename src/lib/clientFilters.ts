@@ -1,9 +1,10 @@
 /**
- * Filtros da tabela de clientes, compartilhados e persistidos.
+ * Filtros da tabela de clientes, por carteira, compartilhados e persistidos.
  *
- * Ficam ativos ao navegar entre telas, trocar de carteira e reabrir o app.
- * Só saem pelo botão "Limpar" (ou "Limpar filtros" no estado vazio); a
- * ordenação escolhida é mantida ao limpar.
+ * Cada carteira tem a própria busca, apps, servidor, situação e ordenação: o
+ * que muda em "Clientes" não aparece em "Victor 2" e vice-versa. Os filtros
+ * ficam ativos ao navegar entre telas e reabrir o app; só saem pelo botão
+ * "Limpar" (ou "Limpar filtros" no estado vazio), que preserva a ordenação.
  */
 import { useSyncExternalStore } from "react";
 import type { ClientFilters, SortDir, SortKey } from "@/lib/types";
@@ -13,8 +14,12 @@ export type ClientTableState = ClientFilters & {
   sort: { key: SortKey; dir: SortDir };
 };
 
-const KEY = "gestao:client-filters:v1";
+const KEY = "gestao:client-filters:v2";
+const LEGACY_KEY = "gestao:client-filters:v1";
+const LEGACY_TAB = "Clientes";
 const SORT_KEYS: SortKey[] = ["name", "due_day"];
+
+type Store = Record<string, ClientTableState>;
 
 function defaults(): ClientTableState {
   return {
@@ -44,17 +49,38 @@ function sanitize(raw: unknown): ClientTableState {
   };
 }
 
-function read(): ClientTableState {
+function read(): Store {
   try {
     const stored = localStorage.getItem(KEY);
-    return stored ? sanitize(JSON.parse(stored)) : defaults();
+    if (stored) {
+      const parsed = JSON.parse(stored) as Record<string, unknown>;
+      const next: Store = {};
+      Object.entries(parsed).forEach(([tab, value]) => {
+        next[tab] = sanitize(value);
+      });
+      return next;
+    }
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    return legacy ? { [LEGACY_TAB]: sanitize(JSON.parse(legacy)) } : {};
   } catch {
-    return defaults();
+    return {};
   }
 }
 
-let state = read();
+let state: Store = read();
 const listeners = new Set<() => void>();
+const fallback = new Map<string, ClientTableState>();
+
+function snapshot(tab: string): ClientTableState {
+  const stored = state[tab];
+  if (stored) return stored;
+  let empty = fallback.get(tab);
+  if (!empty) {
+    empty = defaults();
+    fallback.set(tab, empty);
+  }
+  return empty;
+}
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -63,29 +89,31 @@ function emit() {
 function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.removeItem(LEGACY_KEY);
   } catch {
     /* ignora */
   }
 }
 
-export function updateClientFilters(patch: Partial<ClientTableState>) {
-  state = { ...state, ...patch };
+export function updateClientFilters(tab: string, patch: Partial<ClientTableState>) {
+  state = { ...state, [tab]: { ...snapshot(tab), ...patch } };
   persist();
   emit();
 }
 
-export function toggleClientSort(key: SortKey) {
-  updateClientFilters({
+export function toggleClientSort(tab: string, key: SortKey) {
+  const current = snapshot(tab).sort;
+  updateClientFilters(tab, {
     sort:
-      state.sort.key === key
-        ? { key, dir: state.sort.dir === "asc" ? "desc" : "asc" }
+      current.key === key
+        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
         : { key, dir: "asc" },
   });
 }
 
-/** Limpa busca e filtros; mantém a ordenação. */
-export function clearClientFilters() {
-  updateClientFilters({ query: "", apps: [], server: "", status: "all" });
+/** Limpa busca e filtros da carteira; mantém a ordenação. */
+export function clearClientFilters(tab: string) {
+  updateClientFilters(tab, { query: "", apps: [], server: "", status: "all" });
 }
 
 function subscribe(listener: () => void) {
@@ -93,6 +121,6 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-export function useClientFilters() {
-  return useSyncExternalStore(subscribe, () => state, () => state);
+export function useClientFilters(tab: string) {
+  return useSyncExternalStore(subscribe, () => snapshot(tab), () => snapshot(tab));
 }
