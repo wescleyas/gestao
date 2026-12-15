@@ -133,7 +133,7 @@ public class AppUpdaterPlugin extends Plugin {
             downloadId = manager.enqueue(request);
             activeCall = call;
             downloading = true;
-            emitProgress(0L, 0L, expectedSize);
+            emitProgress(0L, expectedSize);
             startPolling(expectedSize);
         } catch (Exception error) {
             downloading = false;
